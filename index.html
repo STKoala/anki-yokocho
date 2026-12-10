@@ -159,7 +159,8 @@
     display: flex; flex-direction: column; gap: 7px; pointer-events: none;
   }
   #chordPill {
-    pointer-events: auto; width: 214px; padding: 6px 10px; border-radius: 11px;
+    position: relative; overflow: hidden;
+    pointer-events: auto; width: 214px; padding: 6px 10px 8px; border-radius: 11px;
     background: rgba(9, 13, 24, 0.80); border: 1px solid rgba(103, 232, 249, 0.24);
     backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px);
     box-shadow: 0 8px 22px rgba(0, 0, 0, 0.42);
@@ -167,9 +168,13 @@
     cursor: pointer; transition: border-color 0.25s, background 0.25s;
   }
   #chordPill.show { display: flex; }
-  #chordPill.chill { border-color: rgba(255, 198, 128, 0.38); background: rgba(16, 16, 30, 0.82); }
+  #chordPill.chill { border-color: rgba(255, 198, 128, 0.42); background: rgba(16, 16, 30, 0.82); }
+  #chordPill.peak { border-color: rgba(255, 158, 194, 0.62); background: rgba(24, 15, 34, 0.86); }
+  #chEnergyBar { position: absolute; left: 0; right: 0; bottom: 0; height: 2px; background: rgba(255,255,255,0.08); }
+  #chEnergyFill { height: 100%; width: 30%; background: linear-gradient(90deg, #67e8f9, #ffb6d0, #ffd480); transition: width 0.6s ease; }
   .ch-main { display: inline-flex; align-items: center; gap: 5px; font-size: 12px; font-weight: 700; color: #b9f3ff; letter-spacing: 0.02em; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; }
   #chordPill.chill .ch-main { color: #ffe0a8; }
+  #chordPill.peak .ch-main { color: #ffd0e5; }
   .ch-tag { font-size: 10px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   #minimapWrap {
     pointer-events: auto; width: 214px; padding: 8px 10px; border-radius: 14px;
@@ -546,9 +551,10 @@
 
 <!-- Bottom-Left Live Harmony + Minimap + Mouse-Look Controls -->
 <div id="bottomLeft">
-  <div id="chordPill" title="当前实时和声进行 · 点击切换唱片">
-    <span class="ch-main"><span id="chIcon">♪</span><span id="chSym">Fm11</span></span>
-    <span class="ch-tag" id="chTag">非功能平行下行</span>
+  <div id="chordPill" title="当前实时和声进行与音乐能量 · 点击切换唱片">
+    <span class="ch-main"><span id="chIcon">🌧️</span><span id="chSym">Fm11</span></span>
+    <span class="ch-tag" id="chTag">I. 雨夜浮雾</span>
+    <div id="chEnergyBar"><div id="chEnergyFill"></div></div>
   </div>
   <div id="minimapWrap">
     <div class="mm-head"><span>🗺️ 灯火横丁地图（点击直达）</span><span id="mmLocName">灯火石橋</span></div>
@@ -1164,224 +1170,257 @@ function createPixelSpriteTexture(gl, src) {
 }
 
 // ============================================================================
-// 3. PROCEDURAL STUDIO AUDIO ENGINE (4 Tracks x 256-Step Asymmetrical Modal Forms!)
-//    16 Instruments & Dynamic Bursts:
-//    Open-Voicing Stereo Rhodes Mk1 (+ Neo-Soul Ripple), Slap/Fingerstyle Bass (+ Funk Run Bursts),
-//    Full Drums (Kick/Rim/Brush/Ghost/Toms/Ride/Bell/Crash) + Latin Percussion (Shaker/Congas/Snap),
-//    Clean Funk Guitar (+ Muted Ghost Strums), Lush Wide Strings, Punchy Horn Section Double-Stabs,
-//    Nylon Harp (+ Stereo Glissando Waterfalls), Woody Marimba/Kalimba, Vibraphone, Breathy Jazz Flute,
-//    Alto Sax, Muted Trumpet, Analog Moog Glide Lead, Celesta Stardust & Reverse-Noise Risers!
+// 3. PROCEDURAL STUDIO AUDIO ENGINE (4 Tracks x 48-Bar 6-Chapter Album Energy Arcs!)
+//    6 Chapters per Song (~2 min continuous arc):
+//      I. Rainy Haze (30%) -> II. Groove Lock (56%) -> III. Chill Release (76%)
+//      -> IV. Peak Burst (98%) -> V. Sunset Bridge (52%) -> VI. Midnight Afterglow (34%)
+//    16 Stereo Instruments: Open-Voicing Rhodes Mk1, Slap/Fingerstyle Bass, Full Drums + Latin Perc
+//    (Congas/Shaker/Snap/RideBell/Ghost), Clean Funk Guitar (+ Muted Chicka), Lush Wide Strings,
+//    Horn Section Stabs, Nylon Harp (+ Stereo Gliss Waterfalls), Marimba/Kalimba, Vibraphone,
+//    Breathy Jazz Flute, Alto Sax, Muted Trumpet, Moog Glide Synth, Celesta & Reverse Risers!
 // ============================================================================
+const SONG_CHAPTERS = [
+  { id:'haze',      name:'I. 雨夜浮雾',  icon:'🌧️', energy:0.30, seq:['vampA','vampA'] },
+  { id:'groove',    name:'II. 律动成形', icon:'🥁', energy:0.56, seq:['vampA','pivotAB'] },
+  { id:'chill',     name:'III. 松弛绽放',icon:'✨', energy:0.76, seq:['vampB','vampB'] },
+  { id:'peak',      name:'IV. 璀璨爆发', icon:'⚡', energy:0.98, seq:['vampB','peakB'] },
+  { id:'sunset',    name:'V. 夕阳余韵',  icon:'🌇', energy:0.52, seq:['bridgeBA','bridgeBA'] },
+  { id:'afterglow', name:'VI. 深夜留白', icon:'🌙', energy:0.34, seq:['vampA','vampA'] }
+];
+
 const MUSIC_TRACKS = [
   {
     id: 'citypop', label: '🎷 City Pop',
-    title: '🌃 Rainy Modal City Pop (94 BPM · 非均匀和弦节奏 + 16乐器动态爆发)',
+    title: '🌃 Rainy Modal City Pop (94 BPM · 48小节6幕能量演进 · Fm11↔Em11 → 调式松弛绽放)',
     bpm: 94, swing: 0.05, modalArc: true,
     leadA1: 'flute', leadA2: 'sax', leadB1: 'vibe', leadB2: 'sax',
     guitar: true, brass: true, arp: true, perc: true,
-    // 256-step (16-bar) ASYMMETRICAL HARMONIC RHYTHM (26 chords: 4, 2.5, 1.5, 5, 3, 3+3+2, 3.5+0.5, 2+2 beats!)
-    // Every single voicing is wide-open spread (ZERO low-mid mud clusters!)
-    chords: [
-      // --- PART A1 (64 steps = 4 bars): Non-Functional Planing & Syncopated Chromatic Slips ---
-      { len:16, n:'Fm11',      t:'非功能开篇',       b:[41,48,53,48], v:[56,60,63,67,70], s:[67,70,72,74,75,79,82] },
-      { len:10, n:'Em11',      t:'抢拍半音下行',     b:[40,47,52,47], v:[55,59,62,66,69], s:[66,69,71,73,74,78,81] },
-      { len:6,  n:'Ebm11',     t:'快速滑行',         b:[39,46,51,46], v:[54,58,61,65,68], s:[65,68,70,72,73,77,80] },
-      { len:20, n:'Dbmaj9#11', t:'利底亚浮光',       b:[37,44,49,44], v:[53,56,60,63,67], s:[67,68,72,75,77,79,84], burst:'gliss' },
-      { len:12, n:'Cm11',      t:'三拍悬停',         b:[48,43,48,51], v:[55,58,62,65,70], s:[67,70,72,74,75,79,82] },
-      // --- PART A2 (64 steps = 4 bars): 3+3+2 Modal Pivot (Fm11 -> Em11 -> Am11 -> Dm11 -> G13sus4) ---
-      { len:12, n:'Fm11',      t:'3+3+2 动机再现',   b:[41,48,53,48], v:[56,60,63,67,70], s:[67,70,72,74,75,79,82] },
-      { len:12, n:'Em11',      t:'共同音调式枢轴',   b:[40,47,52,47], v:[55,59,62,66,69], s:[66,69,71,74,76,78,81] },
-      { len:8,  n:'Am11',      t:'亮色上扬转入C',    b:[45,52,57,52], v:[55,60,64,67,74], s:[69,72,74,76,79,81,84] },
-      { len:10, n:'Dm11',      t:'多利亚柔滑过渡',   b:[38,45,50,45], v:[53,57,60,64,67], s:[67,69,72,74,76,79,81] },
-      { len:6,  n:'Em9',       t:'抢拍上行经过',     b:[40,47,52,47], v:[55,59,62,66,71], s:[71,74,76,78,79,83,86] },
-      { len:8,  n:'Fmaj9#11',  t:'F利底亚起飞',      b:[41,48,53,48], v:[57,60,64,67,71], s:[71,72,74,76,79,81,83] },
-      { len:8,  n:'G13sus4',   t:'预爆发·推起',      b:[43,50,55,47], v:[53,57,62,64,67], s:[67,69,71,74,76,79,83], burst:'riser' },
-      // --- PART B1 (64 steps = 4 bars): Chill Sunlit Release + Passing Tritone & Brass/Slap Bursts! ---
-      { len:14, n:'Cmaj9',     t:'松弛大七绽放',     b:[48,55,43,48], v:[52,55,59,62,67], s:[71,72,74,76,79,81,83], burst:'bloom' },
-      { len:2,  n:'Bm11',      t:'半拍反拍推弦',     b:[47,54,47,50], v:[54,57,61,64,69], s:[69,71,74,76,78,81,83] },
-      { len:16, n:'Fmaj9#11',  t:'F利底亚微风',      b:[41,48,53,48], v:[57,60,64,67,71], s:[71,72,74,76,79,81,83] },
-      { len:10, n:'Em9',       t:'晴夜温暖回声',     b:[40,47,52,47], v:[55,59,62,66,71], s:[71,74,76,78,79,83,86] },
-      { len:6,  n:'Eb13#11',   t:'半音三全音经过',   b:[39,46,51,46], v:[55,61,65,69,72], s:[69,72,74,75,79,81,84] },
-      { len:8,  n:'Dm11',      t:'丝滑落脚',         b:[50,45,50,53], v:[53,57,60,64,67], s:[69,72,74,76,77,81,84] },
-      { len:8,  n:'G13',       t:'铜管+Slap爆发',    b:[43,50,47,50], v:[53,57,59,64,67], s:[69,71,74,76,79,81,83], burst:'hornSlap' },
-      // --- PART B2 (64 steps = 4 bars): Moog Burst -> Modal Detour -> Parallel Minor Interchange Return ---
-      { len:12, n:'Am11',      t:'Moog 滑音爆发',    b:[45,52,57,52], v:[55,60,64,67,74], s:[71,72,74,76,79,81,84], burst:'moog' },
-      { len:12, n:'D13#11',    t:'利底亚属光晕',     b:[50,45,50,54], v:[54,60,64,68,71], s:[71,74,76,78,80,83,86] },
-      { len:8,  n:'Gmaj9',     t:'瞬间游走G大调',    b:[43,50,55,50], v:[54,59,62,66,69], s:[71,74,76,78,81,83,86] },
-      { len:8,  n:'Fm9',       t:'平行小调突转',     b:[41,48,53,48], v:[56,60,63,67,72], s:[67,70,72,74,75,79,82] },
-      { len:10, n:'Abmaj9',    t:'平行互换 bVI',     b:[44,51,56,51], v:[56,60,63,67,70], s:[67,70,72,74,75,79,82], burst:'strings' },
-      { len:8,  n:'Bb13sus4',  t:'后门悬停',         b:[46,53,48,46], v:[56,60,63,67,70], s:[67,70,72,74,75,79,82] },
-      { len:6,  n:'C7sus4',    t:'竖琴回流→Fm11',    b:[48,43,46,48], v:[55,58,62,65,70], s:[67,70,72,74,75,79,82], burst:'gliss' }
-    ],
-    // 4 distinct composed bar-phrases for Part A & Part B (NOT a repetitive 1-bar loop!)
+    // Each pattern = EXACT 64 steps (4 bars), repeating cleanly across 8-16 bars before evolving!
+    patterns: {
+      // Sustained hypnotic 4-bar Fm11 <-> Em11 vamp (6+2, 4+2+2 beats: groovy & breathing, never rushed!)
+      vampA: [
+        { len:24, n:'Fm11',      b:[41,48,53,48], v:[56,60,63,67,70], s:[67,70,72,74,75,79,82] },
+        { len:8,  n:'Em11',      b:[40,47,52,47], v:[55,59,62,66,69], s:[66,69,71,73,74,78,81] },
+        { len:16, n:'Fm11',      b:[41,48,53,48], v:[56,60,63,67,70], s:[67,70,72,74,75,79,82] },
+        { len:8,  n:'Ebm11',     b:[39,46,51,46], v:[54,58,61,65,68], s:[65,68,70,72,73,77,80] },
+        { len:8,  n:'Dbmaj9#11', b:[37,44,49,44], v:[53,56,60,63,67], s:[67,68,72,75,77,79,84], burst:'gliss' }
+      ],
+      // Smooth Common-Tone Modal Pivot (Fm11 -> Em11 pivot -> Dm11 Dorian -> G13sus4 lift into C Major!)
+      pivotAB: [
+        { len:16, n:'Fm11',      b:[41,48,53,48], v:[56,60,63,67,70], s:[67,70,72,74,75,79,82] },
+        { len:16, n:'Em11',      b:[40,47,52,47], v:[55,59,62,66,69], s:[66,69,71,74,76,78,81] },
+        { len:16, n:'Dm11',      b:[38,45,50,45], v:[53,57,60,64,67], s:[67,69,72,74,76,79,81] },
+        { len:16, n:'G13sus4',   b:[43,50,55,47], v:[53,57,62,64,67], s:[67,69,71,74,76,79,83], burst:'riser' }
+      ],
+      // Sustained breezy 4-bar Chill C Major / F Lydian vamp (6+2, 5+3 beats: sunlit & relaxed!)
+      vampB: [
+        { len:24, n:'Cmaj9',     b:[48,55,43,48], v:[52,55,59,62,67], s:[71,72,74,76,79,81,83], burst:'bloom' },
+        { len:8,  n:'Bm11',      b:[47,54,47,50], v:[54,57,61,64,69], s:[69,71,74,76,78,81,83] },
+        { len:20, n:'Fmaj9#11',  b:[41,48,53,48], v:[57,60,64,67,71], s:[71,72,74,76,79,81,83] },
+        { len:12, n:'Em9',       b:[40,47,52,47], v:[55,59,62,66,71], s:[71,74,76,78,79,83,86] }
+      ],
+      // Chapter 4 Earned Climax Burst: Moog Glide + Lydian Dominant + Tritone Passing + Horn/Slap Burst!
+      peakB: [
+        { len:16, n:'Am11',      b:[45,52,57,52], v:[55,60,64,67,74], s:[71,72,74,76,79,81,84], burst:'moog' },
+        { len:12, n:'D13#11',    b:[50,45,50,54], v:[54,60,64,68,71], s:[71,74,76,78,80,83,86] },
+        { len:12, n:'Em9',       b:[40,47,52,47], v:[55,59,62,66,71], s:[71,74,76,78,79,83,86] },
+        { len:8,  n:'Eb13#11',   b:[39,46,51,46], v:[55,61,65,69,72], s:[69,72,74,75,79,81,84] },
+        { len:8,  n:'Dm11',      b:[50,45,50,53], v:[53,57,60,64,67], s:[69,72,74,76,77,81,84] },
+        { len:8,  n:'G13',       b:[43,50,47,50], v:[53,57,59,64,67], s:[69,71,74,76,79,81,83], burst:'hornSlap' }
+      ],
+      // Chapter 5 Sunset Comedown: Modal Interchange (bVImaj9 -> iv9 -> bVII13sus4) melting smoothly back to Fm11!
+      bridgeBA: [
+        { len:16, n:'Cmaj9',     b:[48,55,43,48], v:[52,55,59,62,67], s:[71,72,74,76,79,81,83] },
+        { len:20, n:'Abmaj9',    b:[44,51,56,51], v:[56,60,63,67,70], s:[67,70,72,74,75,79,82], burst:'strings' },
+        { len:12, n:'Fm9',       b:[41,48,53,48], v:[56,60,63,67,72], s:[67,70,72,74,75,79,82] },
+        { len:16, n:'Bb13sus4',  b:[46,53,48,46], v:[56,60,63,67,70], s:[67,70,72,74,75,79,82], burst:'gliss' }
+      ]
+    },
     phrasesA: [
-      [[2,2,4.2],[8,4,3.8],[14,3,2.0]],
-      [[0,5,2.6],[4,4,2.0],[10,2,4.2]],
-      [[3,1,2.4],[6,3,3.2],[12,4,3.8]],
-      [[0,6,3.6],[6,4,2.4],[10,3,2.2],[13,5,2.4]]
+      [[2,2,4.4],[9,4,4.2]],
+      [[0,5,3.2],[6,3,3.8],[13,2,2.4]],
+      [[4,1,3.2],[10,4,4.2]],
+      [[0,6,3.8],[8,4,3.4]]
     ],
     phrasesB: [
-      [[0,4,3.0],[4,5,2.0],[7,6,2.8],[11,4,3.0]],
-      [[2,3,2.2],[5,5,2.4],[8,4,3.6],[14,2,2.0]],
-      [[0,6,2.4],[3,4,2.0],[6,5,3.0],[10,3,2.6],[14,4,2.0]],
-      [[0,2,2.8],[4,4,2.4],[8,5,4.2]]
+      [[0,4,3.4],[6,5,2.6],[10,6,3.4]],
+      [[2,3,2.6],[6,5,2.8],[11,4,3.6]],
+      [[0,6,2.8],[4,4,2.4],[8,5,3.8],[14,3,2.0]],
+      [[0,2,3.2],[6,4,3.0],[11,5,3.4]]
     ]
   },
   {
-    id: 'jazz', label: '☕ 喫茶Jazz', title: '☕ Rainy Kissaten Jazz (80 BPM · 纯喫茶流动和声 + 铁琴/弱音号对话)',
+    id: 'jazz', label: '☕ 喫茶Jazz',
+    title: '☕ Rainy Kissaten Jazz (80 BPM · 48小节纯喫茶 Bill Evans 渐进编曲)',
     bpm: 80, swing: 0.16, modalArc: false,
     leadA1: 'horn', leadA2: 'vibe', leadB1: 'vibe', leadB2: 'sax',
     guitar: false, brass: false, arp: false, perc: false,
-    chords: [
-      // A1 (64)
-      { len:16, n:'Ebmaj9',    t:'琥珀纯喫茶',       b:[39,43,46,43], v:[55,58,62,65,67], s:[70,72,74,75,79,82,84] },
-      { len:10, n:'Cm11',      t:'微醺六级',         b:[48,43,46,43], v:[55,58,62,65,70], s:[67,70,72,74,75,79,82] },
-      { len:6,  n:'Bm11',      t:'半音经过滑步',     b:[47,42,45,42], v:[54,57,61,64,69], s:[66,69,71,73,74,78,81] },
-      { len:12, n:'Fm11',      t:'雨滴三拍',         b:[41,44,48,46], v:[56,60,63,67,70], s:[72,74,75,79,80,84,86] },
-      { len:12, n:'Bb13',      t:'柔和属十三',       b:[46,50,41,44], v:[56,60,62,67,70], s:[70,72,74,77,79,82,84] },
-      { len:8,  n:'Gm11',      t:'两拍轻落',         b:[43,46,50,46], v:[53,58,62,65,69], s:[70,72,74,77,79,81,84] },
-      // A2 (64)
-      { len:10, n:'C13#11',    t:'利底亚属色彩',     b:[48,43,46,48], v:[52,58,62,66,69], s:[70,72,76,78,81,84,86] },
-      { len:6,  n:'F13',       t:'离调推动',         b:[41,45,48,45], v:[51,57,62,65,67], s:[69,72,74,75,77,81,84] },
-      { len:12, n:'Fm11',      t:'深沉二级',         b:[41,44,48,44], v:[56,60,63,67,70], s:[72,74,75,79,80,84,86] },
-      { len:12, n:'Bb13sus4',  t:'松弛属挂留',       b:[46,41,44,46], v:[56,60,63,67,70], s:[70,72,74,77,79,82,84] },
-      { len:16, n:'Ebmaj9',    t:'温暖归位',         b:[39,43,46,50], v:[55,58,62,65,67], s:[70,72,74,75,79,82,84], burst:'gliss' },
-      { len:4,  n:'Bbm11',     t:'一拍快转 ii',      b:[46,49,53,49], v:[53,56,60,63,68], s:[70,72,73,77,79,82,84] },
-      { len:4,  n:'Eb13',      t:'一拍推向四级',     b:[39,43,46,43], v:[55,61,65,67,72], s:[70,72,74,75,79,82,84] },
-      // B1 (64)
-      { len:16, n:'Abmaj9',    t:'四级暖光绽放',     b:[44,48,51,48], v:[56,60,63,67,70], s:[70,72,75,77,79,82,84], burst:'strings' },
-      { len:12, n:'Db13#11',   t:'后门调式互换',     b:[49,44,47,49], v:[53,59,63,67,70], s:[71,73,75,77,80,83,85] },
-      { len:12, n:'Gm11',      t:'优雅滑步',         b:[43,46,50,48], v:[53,58,62,65,69], s:[70,72,74,77,79,82,84] },
-      { len:8,  n:'Gb13#11',   t:'三全音代理',       b:[42,46,49,46], v:[52,58,62,66,69], s:[70,72,74,76,78,82,84] },
-      { len:8,  n:'Fm11',      t:'柔和下行',         b:[41,44,48,46], v:[56,60,63,67,70], s:[72,74,75,79,80,84,86] },
-      { len:8,  n:'C13#11',    t:'微光转折',         b:[48,43,46,48], v:[52,58,62,66,69], s:[70,72,76,78,81,84,86], burst:'hornSlap' },
-      // B2 (64)
-      { len:10, n:'Fm11',      t:'步步上扬',         b:[41,44,48,46], v:[56,60,63,67,70], s:[72,74,75,79,80,84,86] },
-      { len:6,  n:'Gm11',      t:'轻快经过',         b:[43,46,50,46], v:[53,58,62,65,69], s:[70,72,74,77,79,82,84] },
-      { len:8,  n:'Abmaj9',    t:'暖意汇聚',         b:[44,48,51,48], v:[56,60,63,67,70], s:[70,72,75,77,79,82,84] },
-      { len:8,  n:'Bb13',      t:'摇摆收束',         b:[46,50,43,46], v:[56,60,62,67,70], s:[70,72,74,77,79,82,84] },
-      { len:14, n:'Ebmaj9',    t:'惬意归家',         b:[39,43,46,50], v:[55,58,62,65,67], s:[70,72,74,75,79,82,84] },
-      { len:6,  n:'C9',        t:'快步回环',         b:[48,52,43,46], v:[52,58,62,67,72], s:[70,72,74,76,79,82,84] },
-      { len:6,  n:'Fm11',      t:'轻点二级',         b:[41,44,48,44], v:[56,60,63,67,70], s:[72,74,75,79,80,84,86] },
-      { len:6,  n:'Bb13sus4',  t:'竖琴回环',         b:[46,41,43,44], v:[56,60,63,67,70], s:[70,72,74,75,79,82,84], burst:'gliss' }
-    ],
+    patterns: {
+      vampA: [
+        { len:24, n:'Ebmaj9',    b:[39,43,46,43], v:[55,58,62,65,67], s:[70,72,74,75,79,82,84] },
+        { len:8,  n:'Cm11',      b:[48,43,46,43], v:[55,58,62,65,70], s:[67,70,72,74,75,79,82] },
+        { len:16, n:'Fm11',      b:[41,44,48,46], v:[56,60,63,67,70], s:[72,74,75,79,80,84,86] },
+        { len:16, n:'Bb13sus4',  b:[46,41,44,46], v:[56,60,63,67,70], s:[70,72,74,77,79,82,84] }
+      ],
+      pivotAB: [
+        { len:16, n:'Gm11',      b:[43,46,50,46], v:[53,58,62,65,69], s:[70,72,74,77,79,81,84] },
+        { len:16, n:'C13#11',    b:[48,43,46,48], v:[52,58,62,66,69], s:[70,72,76,78,81,84,86] },
+        { len:16, n:'Fm11',      b:[41,44,48,44], v:[56,60,63,67,70], s:[72,74,75,79,80,84,86] },
+        { len:8,  n:'Bbm11',     b:[46,49,53,49], v:[53,56,60,63,68], s:[70,72,73,77,79,82,84] },
+        { len:8,  n:'Eb13',      b:[39,43,46,43], v:[55,61,65,67,72], s:[70,72,74,75,79,82,84], burst:'riser' }
+      ],
+      vampB: [
+        { len:24, n:'Abmaj9',    b:[44,48,51,48], v:[56,60,63,67,70], s:[70,72,75,77,79,82,84], burst:'bloom' },
+        { len:16, n:'Db13#11',   b:[49,44,47,49], v:[53,59,63,67,70], s:[71,73,75,77,80,83,85] },
+        { len:16, n:'Gm11',      b:[43,46,50,48], v:[53,58,62,65,69], s:[70,72,74,77,79,82,84] },
+        { len:8,  n:'C13#11',    b:[48,43,46,48], v:[52,58,62,66,69], s:[70,72,76,78,81,84,86] }
+      ],
+      peakB: [
+        { len:16, n:'Abmaj9',    b:[44,48,51,48], v:[56,60,63,67,70], s:[70,72,75,77,79,82,84], burst:'moog' },
+        { len:16, n:'Db13#11',   b:[49,44,47,49], v:[53,59,63,67,70], s:[71,73,75,77,80,83,85] },
+        { len:8,  n:'Gm11',      b:[43,46,50,48], v:[53,58,62,65,69], s:[70,72,74,77,79,82,84] },
+        { len:8,  n:'Gb13#11',   b:[42,46,49,46], v:[52,58,62,66,69], s:[70,72,74,76,78,82,84] },
+        { len:8,  n:'Fm11',      b:[41,44,48,46], v:[56,60,63,67,70], s:[72,74,75,79,80,84,86] },
+        { len:8,  n:'Bb13',      b:[46,50,43,46], v:[56,60,62,67,70], s:[70,72,74,77,79,82,84], burst:'hornSlap' }
+      ],
+      bridgeBA: [
+        { len:16, n:'Fm11',      b:[41,44,48,46], v:[56,60,63,67,70], s:[72,74,75,79,80,84,86] },
+        { len:16, n:'Bb13',      b:[46,50,43,46], v:[56,60,62,67,70], s:[70,72,74,77,79,82,84], burst:'strings' },
+        { len:20, n:'Ebmaj9',    b:[39,43,46,50], v:[55,58,62,65,67], s:[70,72,74,75,79,82,84] },
+        { len:12, n:'Bb13sus4',  b:[46,41,43,44], v:[56,60,63,67,70], s:[70,72,74,75,79,82,84], burst:'gliss' }
+      ]
+    },
     phrasesA: [
-      [[0,2,4.0],[7,4,2.8],[11,5,3.8]],
-      [[2,3,3.0],[6,5,2.4],[10,4,4.2]],
-      [[0,1,2.6],[5,3,3.2],[9,6,3.8],[14,4,2.0]],
-      [[3,5,3.6],[8,3,3.0],[13,2,2.6]]
+      [[0,2,4.2],[8,4,3.4]],
+      [[2,3,3.2],[7,5,2.6],[11,4,4.0]],
+      [[0,1,3.0],[6,3,3.4],[11,6,3.8]],
+      [[3,5,3.8],[10,2,3.4]]
     ],
     phrasesB: [
-      [[0,4,3.2],[5,6,2.8],[10,5,3.6]],
-      [[2,5,2.6],[6,3,2.8],[10,4,4.0]],
-      [[0,6,3.4],[6,4,2.4],[9,2,3.4],[13,3,2.4]],
-      [[1,4,2.8],[6,5,3.2],[12,2,3.4]]
+      [[0,4,3.4],[6,6,2.8],[11,5,3.4]],
+      [[2,5,2.8],[7,3,2.8],[11,4,3.8]],
+      [[0,6,3.4],[6,4,2.6],[10,2,3.4]],
+      [[2,4,3.0],[8,5,3.6]]
     ]
   },
   {
-    id: 'lofi', label: '🌸 桜Lo-Fi', title: '🌸 Sakura Modal Lo-Fi (86 BPM · 樱花长笛、马林巴与竖琴波光)',
+    id: 'lofi', label: '🌸 桜Lo-Fi',
+    title: '🌸 Sakura Modal Lo-Fi (86 BPM · 48小节樱花长笛、马林巴与竖琴波光)',
     bpm: 86, swing: 0.08, modalArc: false,
     leadA1: 'flute', leadA2: 'bell', leadB1: 'flute', leadB2: 'vibe',
     guitar: false, brass: false, arp: true, perc: true,
-    chords: [
-      // A1 (64)
-      { len:14, n:'Cmaj9',     t:'夜樱初绽',         b:[48,55,48,52], v:[52,55,59,62,67], s:[71,74,76,79,81,83,86] },
-      { len:10, n:'Bm11',      t:'反拍轻落',         b:[47,54,47,50], v:[54,57,61,64,69], s:[69,71,74,76,78,81,83] },
-      { len:8,  n:'Am11',      t:'飘落微风',         b:[45,52,45,48], v:[55,60,64,67,74], s:[67,71,72,76,79,81,84] },
-      { len:20, n:'Gmaj9',     t:'五拍舒展呼吸',     b:[43,50,47,45], v:[54,59,62,66,69], s:[67,69,71,74,78,79,83], burst:'gliss' },
-      { len:12, n:'D13sus4',   t:'三拍清透悬停',     b:[50,45,48,50], v:[55,60,64,69,71], s:[72,74,76,78,81,83,86] },
-      // A2 (64)
-      { len:12, n:'Cmaj9',     t:'花瓣漫舞',         b:[48,55,52,48], v:[52,55,59,62,67], s:[71,74,76,79,81,83,86] },
-      { len:12, n:'D13',       t:'暖意微升',         b:[50,45,48,50], v:[54,57,60,64,69], s:[72,74,76,78,81,83,86] },
-      { len:8,  n:'Bm11',      t:'微光小径',         b:[47,54,50,47], v:[54,57,61,64,69], s:[69,71,74,76,78,81,83] },
-      { len:16, n:'Em9',       t:'安静留白',         b:[40,47,52,47], v:[55,59,62,66,71], s:[71,74,76,78,79,83,86] },
-      { len:8,  n:'Am11',      t:'轻盈过渡',         b:[45,52,48,45], v:[55,60,64,67,74], s:[71,72,74,76,79,81,84] },
-      { len:8,  n:'D13sus4',   t:'预热起飞',         b:[50,45,48,50], v:[55,60,64,69,71], s:[72,74,76,78,81,83,86], burst:'riser' },
-      // B1 (64)
-      { len:10, n:'Am11',      t:'梦幻桥段',         b:[45,52,55,52], v:[55,60,64,67,74], s:[71,72,74,76,79,81,84], burst:'bloom' },
-      { len:6,  n:'Bm11',      t:'拾级而上',         b:[47,54,50,47], v:[54,57,61,64,69], s:[71,74,76,78,81,83,86] },
-      { len:16, n:'Cmaj9#11',  t:'C利底亚星光',      b:[48,55,52,48], v:[55,59,64,66,71], s:[71,74,76,78,81,83,86], burst:'gliss' },
-      { len:12, n:'Gmaj9',     t:'月下樱树',         b:[43,50,55,54], v:[54,59,62,66,69], s:[71,74,76,78,81,83,86] },
-      { len:12, n:'Fmaj9#11',  t:'bVII 利底亚惊喜',  b:[41,48,53,48], v:[57,60,64,67,71], s:[71,72,74,76,79,81,84], burst:'strings' },
-      { len:8,  n:'Em9',       t:'星辉轻落',         b:[40,47,52,47], v:[55,59,62,66,71], s:[71,74,76,78,79,83,86] },
-      // B2 (64)
-      { len:10, n:'Am11',      t:'温柔转折',         b:[45,52,48,45], v:[55,60,64,67,74], s:[69,71,72,76,79,81,84] },
-      { len:14, n:'Cm9',       t:'借用小四级 iv9',   b:[48,55,51,48], v:[51,55,58,62,67], s:[70,72,74,75,79,82,84], burst:'moog' },
-      { len:12, n:'Bm11',      t:'余韵未尽',         b:[47,54,50,47], v:[54,57,61,64,69], s:[71,74,76,78,81,83,86] },
-      { len:8,  n:'E13',       t:'复古柔光',         b:[40,47,52,47], v:[56,62,66,69,73], s:[71,74,76,78,80,83,86] },
-      { len:10, n:'Am11',      t:'轻轻回望',         b:[45,52,48,45], v:[55,60,64,67,74], s:[71,72,74,76,79,81,84] },
-      { len:10, n:'G13sus4',   t:'竖琴回环→C',       b:[43,50,53,55], v:[53,57,62,64,67], s:[71,74,76,77,79,83,86], burst:'gliss' }
-    ],
+    patterns: {
+      vampA: [
+        { len:20, n:'Cmaj9',     b:[48,55,48,52], v:[52,55,59,62,67], s:[71,74,76,79,81,83,86] },
+        { len:12, n:'Bm11',      b:[47,54,47,50], v:[54,57,61,64,69], s:[69,71,74,76,78,81,83] },
+        { len:12, n:'Am11',      b:[45,52,45,48], v:[55,60,64,67,74], s:[67,71,72,76,79,81,84] },
+        { len:20, n:'Gmaj9',     b:[43,50,47,45], v:[54,59,62,66,69], s:[67,69,71,74,78,79,83], burst:'gliss' }
+      ],
+      pivotAB: [
+        { len:16, n:'Cmaj9',     b:[48,55,52,48], v:[52,55,59,62,67], s:[71,74,76,79,81,83,86] },
+        { len:16, n:'Bm11',      b:[47,54,50,47], v:[54,57,61,64,69], s:[69,71,74,76,78,81,83] },
+        { len:16, n:'Em9',       b:[40,47,52,47], v:[55,59,62,66,71], s:[71,74,76,78,79,83,86] },
+        { len:16, n:'D13sus4',   b:[50,45,48,50], v:[55,60,64,69,71], s:[72,74,76,78,81,83,86], burst:'riser' }
+      ],
+      vampB: [
+        { len:24, n:'Cmaj9#11',  b:[48,55,52,48], v:[55,59,64,66,71], s:[71,74,76,78,81,83,86], burst:'bloom' },
+        { len:8,  n:'Bm11',      b:[47,54,50,47], v:[54,57,61,64,69], s:[71,74,76,78,81,83,86] },
+        { len:20, n:'Gmaj9',     b:[43,50,55,54], v:[54,59,62,66,69], s:[71,74,76,78,81,83,86] },
+        { len:12, n:'Fmaj9#11',  b:[41,48,53,48], v:[57,60,64,67,71], s:[71,72,74,76,79,81,84] }
+      ],
+      peakB: [
+        { len:16, n:'Cmaj9#11',  b:[48,55,52,48], v:[55,59,64,66,71], s:[71,74,76,78,81,83,86], burst:'moog' },
+        { len:16, n:'Fmaj9#11',  b:[41,48,53,48], v:[57,60,64,67,71], s:[71,72,74,76,79,81,84] },
+        { len:16, n:'Em9',       b:[40,47,52,47], v:[55,59,62,66,71], s:[71,74,76,78,79,83,86] },
+        { len:16, n:'D13',       b:[50,45,48,50], v:[54,57,60,64,69], s:[72,74,76,78,81,83,86], burst:'hornSlap' }
+      ],
+      bridgeBA: [
+        { len:16, n:'Am11',      b:[45,52,48,45], v:[55,60,64,67,74], s:[69,71,72,76,79,81,84] },
+        { len:20, n:'Cm9',       b:[48,55,51,48], v:[51,55,58,62,67], s:[70,72,74,75,79,82,84], burst:'strings' },
+        { len:12, n:'Bm11',      b:[47,54,50,47], v:[54,57,61,64,69], s:[71,74,76,78,81,83,86] },
+        { len:16, n:'G13sus4',   b:[43,50,53,55], v:[53,57,62,64,67], s:[71,74,76,77,79,83,86], burst:'gliss' }
+      ]
+    },
     phrasesA: [
-      [[0,3,4.0],[6,2,2.4],[10,4,4.2]],
-      [[2,5,3.2],[7,3,2.6],[12,1,3.4]],
-      [[0,4,2.8],[4,6,3.4],[10,5,3.6]],
-      [[3,2,3.0],[8,4,3.8],[14,3,2.0]]
+      [[0,3,4.2],[8,4,4.2]],
+      [[2,5,3.4],[8,3,3.0],[13,1,2.8]],
+      [[0,4,3.0],[6,6,3.8]],
+      [[3,2,3.4],[10,4,4.0]]
     ],
     phrasesB: [
-      [[0,5,3.4],[5,4,2.2],[9,6,4.0]],
-      [[2,3,2.8],[6,5,2.6],[11,4,3.4]],
-      [[0,6,3.0],[4,5,2.2],[8,3,3.8],[14,4,2.0]],
-      [[2,4,3.6],[8,2,4.0]]
+      [[0,5,3.6],[6,4,2.6],[10,6,3.8]],
+      [[2,3,2.8],[7,5,2.8],[12,4,3.2]],
+      [[0,6,3.2],[5,5,2.4],[9,3,3.8]],
+      [[2,4,3.8],[9,2,4.0]]
     ]
   },
   {
-    id: 'fusion', label: '🌊 海风Fusion', title: '🌊 Tokyo Bay Breeze (102 BPM · 80年代都市 Fusion + Moog/铜管齐奏)',
+    id: 'fusion', label: '🌊 海风Fusion',
+    title: '🌊 Tokyo Bay Breeze (102 BPM · 48小节80年代都市 Fusion + Moog/铜管)',
     bpm: 102, swing: 0.03, modalArc: false,
-    leadA1: 'sax', leadA2: 'flute', leadB1: 'moog', leadB2: 'vibe',
+    leadA1: 'sax', leadA2: 'flute', leadB1: 'vibe', leadB2: 'sax',
     guitar: true, brass: true, arp: true, perc: true,
-    chords: [
-      // A1 (64)
-      { len:10, n:'Gmaj9',     t:'海湾夜风',         b:[43,55,43,50], v:[54,59,62,66,69], s:[69,71,74,76,78,81,83] },
-      { len:6,  n:'A13',       t:'海岸加速',         b:[45,57,45,52], v:[55,59,61,66,69], s:[69,71,73,76,78,81,83] },
-      { len:10, n:'F#m11',     t:'霓虹倒影',         b:[42,54,42,49], v:[52,57,61,64,68], s:[69,73,74,76,78,81,85] },
-      { len:6,  n:'Bm9',       t:'都市疾驰',         b:[47,59,47,54], v:[54,57,61,66,69], s:[71,73,74,78,81,83,86] },
-      { len:12, n:'Em9',       t:'丝滑弯道',         b:[40,52,47,50], v:[55,59,62,66,71], s:[71,74,76,78,79,83,86] },
-      { len:12, n:'A13',       t:'律动推进',         b:[45,57,52,55], v:[55,59,61,66,69], s:[69,71,73,76,78,81,83], burst:'hornSlap' },
-      { len:8,  n:'Dmaj9',     t:'东京塔闪光',       b:[50,57,45,50], v:[54,57,61,64,69], s:[73,74,76,78,81,85,86] },
-      // A2 (64)
-      { len:12, n:'Gmaj9',     t:'高架巡航',         b:[43,55,50,52], v:[54,59,62,66,69], s:[71,74,76,78,81,83,86] },
-      { len:12, n:'F#7#5',     t:'都市离调张力',     b:[42,54,49,52], v:[58,62,64,68,71], s:[70,73,76,78,80,82,85] },
-      { len:8,  n:'Bm11',      t:'利落切弯',         b:[47,59,54,57], v:[54,57,61,64,69], s:[71,73,74,78,81,83,86] },
-      { len:10, n:'Em9',       t:'海风加速',         b:[40,52,47,50], v:[55,59,62,66,71], s:[71,74,76,78,81,83,86] },
-      { len:6,  n:'F#m11',     t:'阶梯跃升',         b:[42,54,49,52], v:[52,57,61,64,68], s:[71,73,74,76,78,81,85] },
-      { len:8,  n:'Gmaj9',     t:'冲向大桥',         b:[43,55,50,54], v:[54,59,62,66,69], s:[71,74,76,78,81,83,86] },
-      { len:8,  n:'A13sus4',   t:'预爆发·推起',      b:[45,52,55,57], v:[55,59,64,69,71], s:[69,71,74,76,79,81,83], burst:'riser' },
-      // B1 (64)
-      { len:14, n:'Gmaj9#11',  t:'G利底亚大爆发',    b:[43,55,50,52], v:[54,59,61,66,69], s:[71,73,74,76,78,81,85], burst:'bloom' },
-      { len:10, n:'F#7#5',     t:'霓虹铜管齐奏',     b:[42,54,49,52], v:[58,62,64,68,71], s:[70,73,76,78,80,82,85], burst:'hornSlap' },
-      { len:8,  n:'Bm11',      t:'帅气落脚',         b:[47,59,54,57], v:[54,57,61,64,69], s:[71,73,74,78,81,85,86] },
-      { len:12, n:'E13',       t:'Moog 霓虹疾驰',    b:[40,52,47,44], v:[56,62,66,69,73], s:[71,74,76,78,80,83,86], burst:'moog' },
-      { len:12, n:'Em11',      t:'海面星光',         b:[40,52,47,50], v:[55,59,62,66,69], s:[71,74,76,78,81,83,86] },
-      { len:8,  n:'A13',       t:'轻快接力',         b:[45,57,52,55], v:[55,59,61,66,69], s:[69,71,73,76,78,81,83] },
-      // B2 (64)
-      { len:10, n:'Dmaj9',     t:'彩虹大桥',         b:[50,57,45,50], v:[54,57,61,64,69], s:[73,74,76,78,81,85,86] },
-      { len:6,  n:'F#m11',     t:'跃升过渡',         b:[42,54,49,52], v:[52,57,61,64,68], s:[71,73,74,76,78,81,85] },
-      { len:8,  n:'Gmaj9',     t:'半音阶梯',         b:[43,55,50,54], v:[54,59,62,66,69], s:[71,74,76,78,81,83,86] },
-      { len:8,  n:'G#m7b5',    t:'低音半音攀升',     b:[44,50,54,50], v:[54,59,62,66,71], s:[71,74,76,78,80,83,86] },
-      { len:12, n:'Bbmaj13#11',t:'平行小调 bVI 爆发',b:[46,58,53,50], v:[53,57,60,64,67], s:[69,72,74,76,79,81,84], burst:'strings' },
-      { len:8,  n:'C13',       t:'bVII 华丽过渡',    b:[48,55,52,48], v:[52,58,62,69,72], s:[70,72,74,76,79,81,84], burst:'hornSlap' },
-      { len:12, n:'A13sus4',   t:'竖琴回环→G',       b:[45,52,55,57], v:[55,59,64,69,71], s:[69,71,74,76,79,81,83], burst:'gliss' }
-    ],
+    patterns: {
+      vampA: [
+        { len:20, n:'Gmaj9',     b:[43,55,43,50], v:[54,59,62,66,69], s:[69,71,74,76,78,81,83] },
+        { len:12, n:'F#m11',     b:[42,54,42,49], v:[52,57,61,64,68], s:[69,73,74,76,78,81,85] },
+        { len:16, n:'Em9',       b:[40,52,47,50], v:[55,59,62,66,71], s:[71,74,76,78,79,83,86] },
+        { len:16, n:'A13sus4',   b:[45,52,55,57], v:[55,59,64,69,71], s:[69,71,74,76,79,81,83], burst:'gliss' }
+      ],
+      pivotAB: [
+        { len:16, n:'Em9',       b:[40,52,47,50], v:[55,59,62,66,71], s:[71,74,76,78,81,83,86] },
+        { len:16, n:'F#m11',     b:[42,54,49,52], v:[52,57,61,64,68], s:[71,73,74,76,78,81,85] },
+        { len:16, n:'Gmaj9',     b:[43,55,50,54], v:[54,59,62,66,69], s:[71,74,76,78,81,83,86] },
+        { len:16, n:'A13sus4',   b:[45,52,55,57], v:[55,59,64,69,71], s:[69,71,74,76,79,81,83], burst:'riser' }
+      ],
+      vampB: [
+        { len:20, n:'Gmaj9#11',  b:[43,55,50,52], v:[54,59,61,66,69], s:[71,73,74,76,78,81,85], burst:'bloom' },
+        { len:12, n:'F#7#5',     b:[42,54,49,52], v:[58,62,64,68,71], s:[70,73,76,78,80,82,85] },
+        { len:16, n:'Bm11',      b:[47,59,54,57], v:[54,57,61,64,69], s:[71,73,74,78,81,85,86] },
+        { len:16, n:'E13',       b:[40,52,47,44], v:[56,62,66,69,73], s:[71,74,76,78,80,83,86] }
+      ],
+      peakB: [
+        { len:16, n:'Gmaj9#11',  b:[43,55,50,52], v:[54,59,61,66,69], s:[71,73,74,76,78,81,85], burst:'moog' },
+        { len:12, n:'F#7#5',     b:[42,54,49,52], v:[58,62,64,68,71], s:[70,73,76,78,80,82,85] },
+        { len:12, n:'Bm11',      b:[47,59,54,57], v:[54,57,61,64,69], s:[71,73,74,78,81,85,86] },
+        { len:8,  n:'Em11',      b:[40,52,47,50], v:[55,59,62,66,69], s:[71,74,76,78,81,83,86] },
+        { len:8,  n:'F#m11',     b:[42,54,49,52], v:[52,57,61,64,68], s:[71,73,74,76,78,81,85] },
+        { len:8,  n:'A13',       b:[45,57,52,55], v:[55,59,61,66,69], s:[69,71,73,76,78,81,83], burst:'hornSlap' }
+      ],
+      bridgeBA: [
+        { len:16, n:'Dmaj9',     b:[50,57,45,50], v:[54,57,61,64,69], s:[73,74,76,78,81,85,86] },
+        { len:20, n:'Bbmaj13#11',b:[46,58,53,50], v:[53,57,60,64,67], s:[69,72,74,76,79,81,84], burst:'strings' },
+        { len:12, n:'C13',       b:[48,55,52,48], v:[52,58,62,69,72], s:[70,72,74,76,79,81,84] },
+        { len:16, n:'A13sus4',   b:[45,52,55,57], v:[55,59,64,69,71], s:[69,71,74,76,79,81,83], burst:'gliss' }
+      ]
+    },
     phrasesA: [
-      [[0,2,2.0],[3,4,2.4],[6,5,3.2],[11,3,2.5]],
-      [[2,5,2.2],[5,6,2.0],[8,4,3.4],[14,2,1.8]],
-      [[0,3,2.4],[4,5,2.2],[7,4,2.8],[12,6,2.6]],
-      [[2,4,2.6],[6,2,2.2],[10,5,3.6]]
+      [[0,2,2.4],[4,4,2.6],[9,5,3.4]],
+      [[2,5,2.4],[6,6,2.2],[10,4,3.4]],
+      [[0,3,2.6],[5,5,2.4],[10,4,3.2]],
+      [[2,4,2.8],[8,5,3.8]]
     ],
     phrasesB: [
-      [[0,5,2.4],[3,6,2.2],[7,4,3.0],[11,5,2.4],[14,3,1.8]],
-      [[2,4,2.4],[6,6,2.8],[10,5,3.2],[14,4,2.0]],
-      [[0,6,2.2],[4,4,2.4],[8,5,3.4],[12,3,2.2]],
-      [[0,3,2.2],[3,5,2.2],[6,6,3.8],[12,4,2.8]]
+      [[0,5,2.6],[4,6,2.4],[8,4,3.2],[13,5,2.2]],
+      [[2,4,2.6],[6,6,2.8],[11,5,3.2]],
+      [[0,6,2.4],[4,4,2.4],[8,5,3.4],[13,3,2.2]],
+      [[0,3,2.4],[4,5,2.4],[8,6,3.8]]
     ]
   }
 ];
-// Precompute step-start tables & cycle length for instant O(1)-like chord lookup!
+// Precompute full 48-bar (768-step) 6-chapter song timeline for every track!
 for (const tr of MUSIC_TRACKS) {
+  tr.timeline = [];
   let acc = 0;
-  for (const ch of tr.chords) { ch.start = acc; acc += ch.len; }
-  tr.totalSteps = acc;
+  SONG_CHAPTERS.forEach((chap, ci) => {
+    chap.seq.forEach((pKey, pi) => {
+      for (const src of tr.patterns[pKey]) {
+        tr.timeline.push({ ...src, start: acc, chapIdx: ci, chap, pKey, pRep: pi });
+        acc += src.len;
+      }
+    });
+  });
+  tr.totalSteps = acc; // 768 steps = 48 bars (~2 minutes!)
 }
 const midiHz = m => 440 * Math.pow(2, (m - 69) / 12);
 
@@ -1389,7 +1428,7 @@ class SoundEngine {
   constructor() {
     this.ctx = null; this.enabled = true; this.started = false;
     this.master = null; this.rainGain = null; this.rainFilter = null;
-    this.musicBus = null; this.musicDuck = null; this.delayIn = null;
+    this.musicBus = null; this.energyFilter = null; this.musicDuck = null; this.delayIn = null;
     this.delL = null; this.delR = null; this.noiseBuf = null;
     this.trackIdx = 0; // 0..3 tracks, -1: Off
     this.schedTimer = null; this.nextStepTime = 0; this.stepCount = 0; this.lastLeadNote = 74;
@@ -1409,10 +1448,12 @@ class SoundEngine {
     this.master.gain.value = this.enabled ? 0.90 : 0;
     comp.connect(this.master); this.master.connect(this.ctx.destination);
 
-    // Music bus with TTS auto-ducking
-    this.musicBus = this.ctx.createGain(); this.musicBus.gain.value = 0.74;
+    // Music bus with dynamic 6-chapter warmth/energy sculptor + TTS auto-ducking
+    this.musicBus = this.ctx.createGain(); this.musicBus.gain.value = 0.64;
+    this.energyFilter = this.ctx.createBiquadFilter();
+    this.energyFilter.type = 'lowpass'; this.energyFilter.frequency.value = 5200;
     this.musicDuck = this.ctx.createGain(); this.musicDuck.gain.value = 1.0;
-    this.musicBus.connect(this.musicDuck); this.musicDuck.connect(comp);
+    this.musicBus.connect(this.energyFilter); this.energyFilter.connect(this.musicDuck); this.musicDuck.connect(comp);
 
     // BPM-Synced Stereo Ping-Pong Delay (ONLY for leads, bells, harp, marimba — NEVER chords!)
     this.delayIn = this.ctx.createGain(); this.delayIn.gain.value = 0.22;
@@ -1765,200 +1806,236 @@ class SoundEngine {
   }
 
   getChordAt(tr, cycStep) {
-    for (let i = tr.chords.length - 1; i >= 0; i--) {
-      if (cycStep >= tr.chords[i].start) return tr.chords[i];
+    const tl = tr.timeline;
+    for (let i = tl.length - 1; i >= 0; i--) {
+      if (cycStep >= tl[i].start) return tl[i];
     }
-    return tr.chords[0];
+    return tl[0];
   }
 
   scheduleStep(step, t) {
     const tr = MUSIC_TRACKS[this.trackIdx]; if (!tr) return;
     const stepDur = 60 / tr.bpm / 4;
-    const cycStep = step % tr.totalSteps;           // 0..255 across the asymmetrical 16-bar form
+    const cycStep = step % tr.totalSteps;           // 0..767 across 48-bar 6-chapter song arc (~2 min!)
     const s = step % 16;                           // 16th-note index inside current bar
-    const bar16 = Math.floor(cycStep / 16);        // 0..15
-    const pass = Math.floor(step / tr.totalSteps) % 2; // 0: Theme A->B, 1: Break/Build A' -> Full Jam Solo B'
-    const isPartB = (cycStep >= 128);
-    const isBreak = (pass === 1 && cycStep < 64);                  // Bars 16-19: lush stripped floating breakdown
-    const isBreakBuild = (pass === 1 && cycStep >= 64 && cycStep < 128); // Bars 20-23: percussion builds back!
-    const isSolo = (pass === 1 && isPartB);        // Bars 24-31: high-energy full-band solo jam!
-    const isMistyA = (tr.modalArc && !isPartB);
+    const bar48 = Math.floor(cycStep / 16);        // 0..47
+    const barInChap = bar48 % 8;                   // 0..7 inside current 8-bar chapter
     const ch = this.getChordAt(tr, cycStep);
-    const cPos = cycStep - ch.start;               // 0 = EXACT chord onset (even on off-beat pushes!)
-    const cRem = ch.len - cPos;                    // steps remaining in current chord
+    const chap = ch.chap;
+    const cid = chap.id;                           // 'haze' | 'groove' | 'chill' | 'peak' | 'sunset' | 'afterglow'
+    const isHaze = (cid === 'haze');
+    const isGroove = (cid === 'groove');
+    const isChill = (cid === 'chill');
+    const isPeak = (cid === 'peak');
+    const isSunset = (cid === 'sunset');
+    const isAfterglow = (cid === 'afterglow');
+    const isLow = (isHaze || isAfterglow);
+    const isPartB = (isChill || isPeak);
+    const cPos = cycStep - ch.start;               // 0 = EXACT chord onset!
+    const cRem = ch.len - cPos;
     const swT = (s % 2 === 1) ? t + stepDur * tr.swing : t;
 
-    // Live beat-synced UI update whenever a chord changes OR a special burst fires!
-    if (cPos === 0 && this.onBar) {
-      const delayMs = Math.max(0, (swT - this.ctx.currentTime) * 1000);
-      const bLabel = ch.burst === 'gliss' ? '✨ 竖琴滑音' : ch.burst === 'bloom' ? '🎻 弦乐+铜管绽放'
-        : ch.burst === 'hornSlap' ? '🎺 铜管+Slap爆发' : ch.burst === 'moog' ? '🎹 Moog 滑音爆发'
-        : ch.burst === 'riser' ? '🌊 预爆发推起' : ch.burst === 'strings' ? '🎻 暖弦乐涌动' : ch.t;
-      setTimeout(() => { if (this.trackIdx >= 0 && this.schedTimer) this.onBar(tr, ch, bar16, pass, bLabel); }, delayMs);
+    // Master dynamic energy curve: subtly opens filter brightness & mix weight across chapters!
+    if (s === 0 && barInChap === 0 && this.energyFilter && this.musicBus) {
+      const targetGain = 0.60 + chap.energy * 0.22;              // 0.66 (Haze) -> 0.82 (Peak) -> 0.67 (Afterglow)
+      const targetFreq = 3800 + chap.energy * 12500;             // warm 7.5kHz -> wide open 16kHz at Peak!
+      this.musicBus.gain.setTargetAtTime(targetGain, t, 0.7);
+      this.energyFilter.frequency.setTargetAtTime(targetFreq, t, 0.9);
     }
 
-    // === 1. DYNAMIC ELEMENT BURSTS (Sparkling surprises that keep the BGM thrilling!) ===
+    // Decide whether a chord's burst actually fires in THIS chapter (saved for earned moments, NOT spammed!)
+    let activeBurst = null;
     if (cPos === 0 && ch.burst) {
-      if (ch.burst === 'gliss') this.playGlissBurst(swT, ch.s, stepDur, 0.032, 1);
-      else if (ch.burst === 'riser') {
-        this.playRiser(swT, stepDur * Math.min(8, ch.len), 0.048);
+      if (ch.burst === 'gliss' && (isGroove || isSunset) && ch.pRep === 0) activeBurst = 'gliss';
+      else if (ch.burst === 'riser' && isGroove) activeBurst = 'riser';
+      else if (ch.burst === 'bloom' && (isChill || isPeak) && ch.pRep === 0) activeBurst = 'bloom';
+      else if (ch.burst === 'strings' && isSunset) activeBurst = 'strings';
+      else if (ch.burst === 'hornSlap' && isPeak) activeBurst = 'hornSlap';
+      else if (ch.burst === 'moog' && isPeak) activeBurst = 'moog';
+    }
+
+    // Beat-synced live chord + chapter + energy UI update!
+    if (cPos === 0 && this.onBar) {
+      const delayMs = Math.max(0, (swT - this.ctx.currentTime) * 1000);
+      const bLabel = activeBurst === 'gliss' ? '✨ 竖琴滑音' : activeBurst === 'bloom' ? (isPeak ? '🎺 弦乐+铜管爆发' : '🎻 暖弦乐绽放')
+        : activeBurst === 'hornSlap' ? '🎺 铜管+Slap爆发' : activeBurst === 'moog' ? '🎹 Moog 滑音爆发'
+        : activeBurst === 'riser' ? '🌊 预爆发推起' : activeBurst === 'strings' ? '🎻 夕阳弦乐涌动' : chap.name;
+      setTimeout(() => { if (this.trackIdx >= 0 && this.schedTimer) this.onBar(tr, ch, chap, bLabel, !!activeBurst); }, delayMs);
+    }
+
+    // === 1. EARNED DYNAMIC ELEMENT BURSTS (Impactful because energy builds up to them!) ===
+    if (activeBurst) {
+      if (activeBurst === 'gliss') this.playGlissBurst(swT, ch.s, stepDur, 0.030, 1);
+      else if (activeBurst === 'riser') {
+        this.playRiser(swT + stepDur * Math.max(0, ch.len - 10), stepDur * Math.min(10, ch.len), 0.050);
         this.playGlissBurst(swT + stepDur * Math.max(2, ch.len - 4), ch.s, stepDur, 0.028, 1);
-      } else if (ch.burst === 'bloom') {
-        this.playDrum(swT, 'crash', 0.92, -0.35);
-        this.playStrings(swT, ch.v, stepDur * Math.min(28, ch.len + 12), 0.017);
-        if (tr.brass) this.playHornSection(swT, ch.v, stepDur * 3.8, 0.024);
-      } else if (ch.burst === 'strings') {
-        this.playStrings(swT, ch.v, stepDur * Math.max(14, ch.len + 4), 0.016);
-      } else if (ch.burst === 'hornSlap') {
-        // Punchy double-hit Tokyo Horn Section + sudden 4-note Slap-Bass Funk Run Burst!
+      } else if (activeBurst === 'bloom') {
+        this.playDrum(swT, 'crash', isPeak ? 0.98 : 0.78, -0.35);
+        this.playStrings(swT, ch.v, stepDur * Math.min(32, ch.len + 12), isPeak ? 0.018 : 0.015);
+        if (tr.brass && isPeak) this.playHornSection(swT, ch.v, stepDur * 4.2, 0.026);
+      } else if (activeBurst === 'strings') {
+        this.playStrings(swT, ch.v, stepDur * Math.max(18, ch.len + 4), 0.016);
+      } else if (activeBurst === 'hornSlap') {
         if (tr.brass) {
-          this.playHornSection(swT, ch.v, stepDur * 2.1, 0.025);
-          this.playHornSection(swT + stepDur * 3, ch.v, stepDur * 2.4, 0.023);
+          this.playHornSection(swT, ch.v, stepDur * 2.1, 0.027);
+          this.playHornSection(swT + stepDur * 3, ch.v, stepDur * 2.4, 0.025);
         } else {
-          this.playGlissBurst(swT, ch.s, stepDur, 0.026, -1);
+          this.playGlissBurst(swT, ch.s, stepDur, 0.028, -1);
         }
-        if (!isBreak) {
-          const r = ch.b[0];
-          [r, r + 10, r + 12, r + 7].forEach((bm, bi) => {
-            this.playBass(swT + bi * stepDur * 1.5, bm, stepDur * 1.4, null, 0.125, true);
-          });
-        }
-      } else if (ch.burst === 'moog') {
-        // Expressive 4-note Analog Moog Portamento Glide Burst!
-        [0, 3, 6, 9].forEach((off, oi) => {
-          if (off < ch.len) this.playMoogLead(swT + off * stepDur, ch.s[(oi * 2 + 1) % ch.s.length], stepDur * 2.8, 0.042);
+        const r = ch.b[0];
+        [r, r + 10, r + 12, r + 7].forEach((bm, bi) => {
+          this.playBass(swT + bi * stepDur * 1.5, bm, stepDur * 1.4, null, 0.13, true);
+        });
+      } else if (activeBurst === 'moog') {
+        [0, 3, 6, 10].forEach((off, oi) => {
+          if (off < ch.len) this.playMoogLead(swT + off * stepDur, ch.s[(oi * 2 + 1) % ch.s.length], stepDur * 3.0, 0.044);
         });
       }
     }
 
-    // === 2. LIVING DRUMS & LATIN PERCUSSION (Groove evolves across every 4-bar section!) ===
-    const isFillEnd = (cycStep >= 124 && cycStep < 128) || (cycStep >= 252);
-    const isMidFill = (cycStep === 62 || cycStep === 63 || cycStep === 190 || cycStep === 191);
-    if (isFillEnd) {
-      // Energetic 16th-note tom + ghost snare turnaround fill!
-      const fi = cycStep % 4;
-      if (fi === 0) { this.playDrum(swT, 'ghost', 0.85); this.playDrum(swT, 'tomH', 0.85, -0.3); }
-      if (fi === 1) this.playDrum(swT, 'tomM', 0.88, -0.1);
-      if (fi === 2) this.playDrum(swT, 'tomM', 0.92, 0.15);
-      if (fi === 3) { this.playDrum(swT, 'tomL', 0.98, 0.35); this.playDrum(swT, 'kick', 0.82); }
-    } else if (isMidFill && !isBreak) {
-      this.playDrum(swT, s === 14 ? 'ghost' : 'tomL', 0.72, 0.2);
-    } else if (isBreak && !isBreakBuild) {
-      // Bars 16-19: Weightless floating breakdown (finger snaps & shimmer ride bell only!)
-      if (s === 4 || s === 12) this.playDrum(swT, 'snap', 0.75, 0.28);
-      if (s === 0 || s === 10) this.playDrum(swT, 'ridebell', 0.65, 0.42);
+    // === 2. 6-CHAPTER DRUMS & LATIN PERCUSSION (Real dynamic energy distribution!) ===
+    const isChapEndFill = (barInChap === 7 && s >= 12 && (isGroove || isChill || isPeak));
+    const isMidLiftFill = (barInChap === 3 && s >= 14 && (isChill || isPeak));
+    if (isChapEndFill) {
+      const fi = s - 12;
+      const fv = isPeak ? 0.98 : isChill ? 0.86 : 0.72;
+      if (fi === 0) { this.playDrum(swT, 'ghost', fv); this.playDrum(swT, 'tomH', fv, -0.3); }
+      if (fi === 1) this.playDrum(swT, 'tomM', fv, -0.1);
+      if (fi === 2) this.playDrum(swT, 'tomM', fv * 1.04, 0.15);
+      if (fi === 3) { this.playDrum(swT, 'tomL', fv * 1.08, 0.35); this.playDrum(swT, 'kick', fv * 0.85); }
+    } else if (isMidLiftFill) {
+      this.playDrum(swT, s === 14 ? 'ghost' : 'tomL', 0.68, 0.2);
+    } else if (isAfterglow) {
+      // Chapter 6 (34%): Kick drops out completely -> intimate finger snaps + airy ride bell!
+      if (s === 4 || s === 12) this.playDrum(swT, 'snap', 0.68, 0.28);
+      if (s === 0 || s === 10) this.playDrum(swT, 'ridebell', 0.56, 0.42);
+      if (barInChap === 7 && s === 12) this.playRiser(swT, stepDur * 4, 0.026);
+    } else if (isHaze) {
+      // Chapter 1 (30%): Bars 1-4 ultra-intimate (NO kick!), Bars 5-8 soft heartbeat kick enters!
+      if (barInChap >= 4 && (s === 0 || s === 10)) this.playDrum(swT, 'kick', s === 0 ? 0.68 : 0.48);
+      if (s === 4 || s === 12) this.playDrum(swT, 'brush', 0.68);
+      if (s === 12) this.playDrum(swT, 'snap', 0.65, 0.25);
+      if (s % 4 === 0) this.playDrum(swT, 'hat', 0.44, -0.28);
+    } else if (isSunset) {
+      // Chapter 5 (52%): Graceful exhale -> warm gentle kick + silky brush + soft hats!
+      if (s === 0 || s === 10) this.playDrum(swT, 'kick', s === 0 ? 0.78 : 0.56);
+      if (s === 4 || s === 12) this.playDrum(swT, 'brush', 0.78);
+      if (s % 2 === 0) this.playDrum(swT, 'hat', s % 4 === 0 ? 0.64 : 0.34, -0.28);
     } else {
-      // Active Groove: Half-time Neo-Soul in misty A -> Lively City Pop + Congas/Shakers in chill B!
-      const kv = isMistyA ? 0.84 : (isSolo ? 1.06 : 0.96);
-      const kickHit = (cPos === 0 && ch.len >= 6 && !isBreak) || s === 0 || (s === 10 && cPos > 2) || (isPartB && s === 6 && bar16 % 2 === 1);
+      // Chapters 2 (Groove 56%) -> 3 (Chill 76%) -> 4 (Peak 98%): Layer by layer build!
+      const kv = isPeak ? 1.06 : isChill ? 0.94 : 0.84;
+      const kickHit = (cPos === 0 && ch.len >= 8) || s === 0 || (s === 10 && cPos > 2) || (isPartB && s === 6 && bar48 % 2 === 1);
       if (kickHit) this.playDrum(swT, 'kick', (s === 0 ? 1.0 : 0.72) * kv);
       if (s === 4 || s === 12) {
-        this.playDrum(swT, (tr.id === 'jazz' || isMistyA) ? 'brush' : 'rim', isMistyA ? 0.88 : 0.96);
-        if (isMistyA && s === 12) this.playDrum(swT, 'snap', 0.78, 0.25);
+        this.playDrum(swT, (tr.id === 'jazz' || isGroove) ? 'brush' : 'rim', isPeak ? 1.0 : 0.90);
+        if (isGroove && s === 12) this.playDrum(swT, 'snap', 0.72, 0.25);
       }
-      // Subtle 16th-note ghost snare pocket!
-      if ((s === 7 || s === 15) && (isPartB || isBreakBuild) && Math.random() < 0.55) this.playDrum(swT, 'ghost', 0.65, -0.12);
-      // Hats / Ride Bell alternation (variety between Part A & B!)
-      if (isPartB && (bar16 % 4 >= 2)) {
-        if (s % 4 === 0 || s === 6 || s === 14) this.playDrum(swT, 'ridebell', s % 4 === 0 ? 0.78 : 0.48, 0.38);
+      // Ghost snares bloom in Chill & Peak!
+      if ((s === 7 || s === 15) && isPartB && Math.random() < (isPeak ? 0.65 : 0.38)) this.playDrum(swT, 'ghost', 0.62, -0.12);
+      // Hi-Hat in Groove/Chill -> Shimmering Jazz Ride Bell lifts Peak!
+      if (isPeak) {
+        if (s % 4 === 0 || s === 6 || s === 14) this.playDrum(swT, 'ridebell', s % 4 === 0 ? 0.82 : 0.50, 0.38);
+        if (s % 2 === 0) this.playDrum(swT, s === 14 ? 'openhat' : 'hat', 0.42, -0.28);
       } else if (s % 2 === 0) {
-        this.playDrum(swT, (s === 14 && isPartB) ? 'openhat' : 'hat', (s % 4 === 0) ? 0.88 : 0.46, -0.28);
+        this.playDrum(swT, (s === 14 && isChill) ? 'openhat' : 'hat', (s % 4 === 0) ? 0.84 : 0.44, -0.28);
       } else if (tr.id === 'jazz' && (s === 3 || s === 11)) {
         this.playDrum(swT, 'hat', 0.46, -0.28);
       }
-      // Lively 16th-note Shaker & Afro-Latin Congas bloom in Part B & Build-up!
-      if (tr.perc && (isPartB || isBreakBuild || bar16 >= 4)) {
-        if (s % 2 === 1 || isPartB) this.playDrum(swT, 'shaker', (s % 4 === 2 ? 0.95 : 0.55) * (isPartB ? 1.0 : 0.6), 0.46);
-        if (isPartB || isBreakBuild) {
-          if (s === 3 || s === 11) this.playDrum(swT, 'congaH', 0.82, -0.46);
-          if (s === 6 || s === 14) this.playDrum(swT, 'congaL', 0.76, -0.34);
+      // Shaker enters gently in Groove (Ch 2) -> full Shakers + Afro-Latin Congas bloom in Chill & Peak (Ch 3-4)!
+      if (tr.perc) {
+        if (isGroove && s % 2 === 1) this.playDrum(swT, 'shaker', 0.52, 0.46);
+        if (isPartB) {
+          this.playDrum(swT, 'shaker', (s % 4 === 2 ? 0.92 : 0.50) * (isPeak ? 1.05 : 0.82), 0.46);
+          if (s === 3 || s === 11) this.playDrum(swT, 'congaH', isPeak ? 0.88 : 0.72, -0.46);
+          if (s === 6 || s === 14) this.playDrum(swT, 'congaL', isPeak ? 0.82 : 0.66, -0.34);
         }
       }
     }
 
-    // === 3. OPEN-VOICING STEREO RHODES + STRING PAD (Hits tightly on EVERY syncopated chord onset!) ===
-    const rhDur = stepDur * Math.min(12, Math.max(2.5, ch.len * 0.92));
-    const rhStagger = (isMistyA || isBreak) ? 0.022 : 0.013;
+    // === 3. OPEN-VOICING STEREO RHODES + SUPPORTING STRINGS (Clean & breathing!) ===
+    const rhDur = stepDur * Math.min(16, Math.max(3.5, ch.len * 0.90));
+    const rhStagger = (isLow || isSunset) ? 0.024 : 0.014;
     if (cPos === 0) {
-      // Occasional Neo-Soul gospel upward grace-ripple on long chords!
-      const ripple = (ch.len >= 12 && (bar16 % 4 === 0 || isBreak));
-      this.playRhodes(swT, ch.v, rhDur, isBreak ? 0.042 : 0.036, ripple ? 0.030 : rhStagger, -0.22);
-      if ((isBreak || (isMistyA && ch.len >= 12)) && !ch.burst) {
-        this.playStrings(swT, ch.v, stepDur * ch.len, isBreak ? 0.016 : 0.011);
+      const ripple = (ch.len >= 16 && (isAfterglow || isHaze || barInChap === 0));
+      const rv = isAfterglow ? 0.042 : isHaze ? 0.034 : 0.036;
+      this.playRhodes(swT, ch.v, rhDur, rv, ripple ? 0.032 : rhStagger, -0.22);
+      if (isChill && ch.pRep === 1 && ch.n === tr.patterns.vampB[0].n) {
+        this.playStrings(swT, ch.v, stepDur * ch.len, 0.014);
       }
-    } else if (cPos === 6 && ch.len >= 10 && (isPartB || tr.id === 'fusion')) {
-      // Syncopated chord comping stab inside longer chords
-      this.playRhodes(swT, ch.v.slice(1), stepDur * 3.2, 0.022, 0.010, -0.18);
-    } else if (cPos === 10 && ch.len >= 14) {
-      this.playRhodes(swT, ch.v, stepDur * Math.min(5.5, cRem), 0.026, rhStagger, -0.22);
+    } else if (cPos === 8 && ch.len >= 16 && (isPartB || isGroove)) {
+      this.playRhodes(swT, ch.v.slice(1), stepDur * 4.5, 0.022, 0.012, -0.18);
+    } else if (cPos === 16 && ch.len >= 20) {
+      this.playRhodes(swT, ch.v, stepDur * Math.min(7.5, cRem), 0.027, rhStagger, -0.22);
     }
 
-    // === 4. TIGHT SYNCOPATED BASS (Follows exact chord onsets — zero out-of-key blind notes!) ===
-    const slap = (tr.id === 'fusion' || (isPartB && (isSolo || s === 10)));
+    // === 4. ENERGY-SCALED BASSLINE (Deep sub pulse in Haze -> Groove -> Slap Funk in Peak!) ===
+    const slap = (isPeak && (tr.id === 'fusion' || tr.id === 'citypop'));
     if (cPos === 0) {
-      this.playBass(swT, ch.b[0], stepDur * Math.min(4.0, ch.len * 0.85), null, isBreak ? 0.092 : 0.132, false);
-    } else if (ch.burst !== 'hornSlap') {
-      if (cPos === 3 && ch.len >= 8 && (tr.id === 'citypop' || tr.id === 'fusion') && !isBreak && !isMistyA) {
-        this.playBass(swT, ch.b[1], stepDur * 1.4, null, 0.088, slap);
-      } else if (cPos === 4 && ch.len >= 8 && tr.id === 'jazz' && !isBreak) {
-        this.playBass(swT, ch.b[1], stepDur * 3.2, null, 0.112, false);
-      } else if (cPos === 6 && ch.len >= 10 && tr.id !== 'jazz') {
-        this.playBass(swT, ch.b[2], stepDur * 2.5, ch.b[0], isMistyA ? 0.102 : 0.115, false);
-      } else if (cPos === 8 && ch.len >= 12 && tr.id === 'jazz' && !isBreak) {
-        this.playBass(swT, ch.b[2], stepDur * 3.2, null, 0.112, false);
-      } else if (cPos === 10 && ch.len >= 14 && tr.id !== 'jazz' && !isBreak) {
-        this.playBass(swT, ch.b[3], stepDur * 2.4, null, 0.110, slap);
-      } else if (cPos === 12 && ch.len >= 16 && tr.id === 'jazz' && !isBreak) {
-        this.playBass(swT, ch.b[3], stepDur * 3.2, null, 0.108, false);
-      }
-    }
-
-    // === 5. CLEAN FUNK GUITAR CHOPS + MUTED "CHICKA" GHOST STRUMS ===
-    if (tr.guitar && !isBreak) {
-      if (isMistyA) {
-        if (cPos === 6 && ch.len >= 10) this.playGuitarChop(swT, ch.v, 0.019, false);
-        else if (s === 14 && bar16 >= 4) this.playGuitarChop(swT, ch.v, 0.016, true);
+      this.playBass(swT, ch.b[0], stepDur * Math.min(6.0, ch.len * 0.88), null, isLow ? 0.095 : (isPeak ? 0.138 : 0.122), false);
+    } else if (activeBurst !== 'hornSlap' && !isAfterglow) {
+      if (isHaze) {
+        // Minimal warm sub pulse in Rainy Haze so bass breathes!
+        if (cPos === 12 && ch.len >= 16) this.playBass(swT, ch.b[2], stepDur * 4.0, ch.b[0], 0.088, false);
       } else {
-        if (s === 2 || s === 7 || s === 11 || (isSolo && s === 14)) this.playGuitarChop(swT, ch.v, isSolo ? 0.030 : 0.025, false);
-        else if (s === 5 || s === 9) this.playGuitarChop(swT, ch.v, 0.018, true); // funky chicka ghost!
+        if (cPos === 6 && ch.len >= 10 && tr.id !== 'jazz') this.playBass(swT, ch.b[2], stepDur * 2.8, ch.b[0], isSunset ? 0.098 : 0.115, false);
+        else if (cPos === 4 && ch.len >= 8 && tr.id === 'jazz') this.playBass(swT, ch.b[1], stepDur * 3.4, null, 0.110, false);
+        else if (cPos === 8 && ch.len >= 12 && tr.id === 'jazz') this.playBass(swT, ch.b[2], stepDur * 3.4, null, 0.110, false);
+        else if (cPos === 10 && ch.len >= 14 && tr.id !== 'jazz') this.playBass(swT, ch.b[3], stepDur * 2.5, null, 0.112, slap);
+        else if (cPos === 12 && ch.len >= 16 && tr.id === 'jazz') this.playBass(swT, ch.b[3], stepDur * 3.2, null, 0.106, false);
+        else if (cPos === 16 && ch.len >= 20) this.playBass(swT, ch.b[0], stepDur * 3.5, null, 0.115, false);
+        else if (cPos === 20 && ch.len >= 24 && isPartB) this.playBass(swT, ch.b[1], stepDur * 2.4, null, 0.105, slap);
       }
     }
 
-    // === 6. WOODY MARIMBA / KALIMBA COUNTER-MELODY & NYLON HARP / CELESTA SPARKLES ===
-    if ((isPartB || isBreak) && (s === 3 || s === 9 || (isSolo && s === 13))) {
-      // Playful stereo marimba counter-rhythm dancing in the pocket!
-      const mi = (bar16 * 2 + s) % ch.s.length;
-      this.playMarimba(swT, ch.s[mi] - 12, stepDur * 2.2, isBreak ? 0.038 : 0.032, (s % 4 === 3) ? 0.40 : -0.38);
-    }
-    if ((tr.arp || isBreak) && (isPartB || isBreak || tr.id === 'lofi') && (s === 0 || s === 6 || s === 11 || s === 14)) {
-      const ni = (cPos + bar16) % ch.v.length;
-      this.playNylonArp(swT, ch.v[ni] + 12, stepDur * 4.5, isBreak ? 0.036 : 0.022, (s % 2 === 0) ? -0.38 : 0.36);
-    }
-    if (isBreak && s === 8 && bar16 % 2 === 1) {
-      // Twinkling high Celesta stardust chime during the floating breakdown!
-      this.playLead(swT, ch.s[ch.s.length - 1], stepDur * 5.0, 'bell', 0.030);
+    // === 5. CLEAN FUNK GUITAR (Enters ONLY in Chapters 3 & 4 — Chill & Peak!) ===
+    if (tr.guitar && isPartB) {
+      if (s === 2 || s === 7 || s === 11 || (isPeak && s === 14)) {
+        this.playGuitarChop(swT, ch.v, isPeak ? 0.029 : 0.023, false);
+      } else if (s === 5 || (isPeak && s === 9)) {
+        this.playGuitarChop(swT, ch.v, 0.017, true); // funky chicka muted ghost!
+      }
     }
 
-    // === 7. MULTI-BAR EVOLVING MELODY PHRASES + EXPRESSIVE SOLO JAM ===
-    const activeLead = !isPartB
-      ? (bar16 % 4 < 2 ? tr.leadA1 : tr.leadA2)
-      : (isSolo ? ((bar16 % 4 < 2) ? 'moog' : tr.leadB2) : (bar16 % 4 < 2 ? tr.leadB1 : tr.leadB2));
-    if (ch.burst === 'moog' && cPos < 10) return; // Give Moog burst clean spotlight!
-    if (isSolo) {
-      // Expressive Jam Solo: trading Moog Synth & Alto Sax / Vibraphone bursts with syncopated leaps!
-      if (s === 0 || s === 3 || s === 6 || s === 8 || s === 11 || s === 14) {
-        if (Math.random() < 0.72) {
-          const ni = (bar16 * 3 + s + Math.floor(Math.random() * 3)) % ch.s.length;
-          this.playLead(swT, ch.s[ni], stepDur * (s % 4 === 0 ? 3.4 : 2.1), activeLead, 0.044);
+    // === 6. MARIMBA / KALIMBA, NYLON HARP & CELESTA (Assigned to distinct chapters!) ===
+    // Woody Marimba counter-bounce shines in Peak (Ch 4) and gentle Kalimba droplets in Afterglow (Ch 6)!
+    if ((isPeak && (s === 3 || s === 9 || s === 13)) || (isAfterglow && (s === 6 || s === 14))) {
+      const mi = (bar48 * 2 + s) % ch.s.length;
+      this.playMarimba(swT, ch.s[mi] - 12, stepDur * 2.4, isAfterglow ? 0.032 : 0.036, (s % 4 === 3 || s === 6) ? 0.42 : -0.40);
+    }
+    // Nylon Harp arpeggios shimmer in Chill (Ch 3), Sunset (Ch 5), & Lo-Fi Groove!
+    if ((isChill || isSunset || (tr.id === 'lofi' && isGroove)) && (s === 0 || s === 6 || s === 11)) {
+      const ni = (cPos + bar48) % ch.v.length;
+      this.playNylonArp(swT, ch.v[ni] + 12, stepDur * 4.8, isSunset ? 0.030 : 0.022, (s % 2 === 0) ? -0.38 : 0.36);
+    }
+    // Twinkling Celesta Stardust chimes in Midnight Afterglow (Ch 6)!
+    if (isAfterglow && s === 8 && bar48 % 2 === 1) {
+      this.playLead(swT, ch.s[ch.s.length - 1], stepDur * 5.4, 'bell', 0.032);
+    }
+
+    // === 7. COMPOSER PHRASING & INSTRUMENT HANDOFF ACROSS CHAPTERS ===
+    if (activeBurst === 'moog' || (ch.burst === 'moog' && isPeak && cPos < 12)) return; // Spotlight Moog burst!
+    // In Haze (Ch 1) & Afterglow (Ch 6): leave generous breathing bars (only play every other bar!)
+    if ((isHaze && barInChap % 2 === 1) || (isAfterglow && barInChap % 2 === 0)) return;
+    const activeLead = isHaze || isSunset ? tr.leadA1
+      : isGroove ? (barInChap < 4 ? tr.leadA1 : tr.leadA2)
+      : isChill ? (barInChap < 4 ? tr.leadB1 : tr.leadB2)
+      : isPeak ? (barInChap < 4 ? tr.leadB2 : 'moog')
+      : tr.leadA1;
+    if (isPeak && barInChap < 4) {
+      // Chapter 4 first half: joyful expressive Sax/Vibe solo over sustained vampB!
+      if (s === 0 || s === 3 || s === 6 || s === 10 || s === 14) {
+        if (Math.random() < 0.65) {
+          const ni = (bar48 * 3 + s + Math.floor(Math.random() * 2)) % ch.s.length;
+          this.playLead(swT, ch.s[ni], stepDur * (s % 4 === 0 ? 3.6 : 2.2), activeLead, 0.044);
         }
       }
     } else {
-      const phraseSet = !isPartB ? tr.phrasesA : tr.phrasesB;
-      const barPhrase = phraseSet[bar16 % 4];
+      const phraseSet = isPartB ? tr.phrasesB : tr.phrasesA;
+      const barPhrase = phraseSet[barInChap % 4];
       for (const [ms, idx, dMul] of barPhrase) {
         if (ms === s) {
           const note = ch.s[idx % ch.s.length];
-          this.playLead(swT, note, stepDur * dMul, activeLead, isBreak ? 0.044 : 0.041);
+          this.playLead(swT, note, stepDur * dMul, activeLead, isLow ? 0.036 : 0.042);
         }
       }
     }
@@ -3470,14 +3547,16 @@ document.getElementById('btnMouseMode').addEventListener('click', () => {
   else { enterFpsMode(); }
 });
 const chordPillEl = document.getElementById('chordPill');
-sound.onBar = (tr, ch, bar16, pass, bLabel) => {
+const chEnergyFillEl = document.getElementById('chEnergyFill');
+sound.onBar = (tr, ch, chap, bLabel, isBurst) => {
   if (!chordPillEl || sound.trackIdx < 0) return;
   chordPillEl.classList.add('show');
-  chordPillEl.classList.toggle('chill', bar16 >= 8 || !!ch.burst);
-  const secIcon = ch.burst ? '⚡' : (pass === 1 && bar16 < 4) ? '☁️' : (pass === 1 && bar16 >= 8) ? '🎷' : (bar16 >= 8 ? '✨' : '🌧️');
-  document.getElementById('chIcon').textContent = secIcon;
+  chordPillEl.classList.toggle('chill', chap.id === 'chill' || chap.id === 'sunset');
+  chordPillEl.classList.toggle('peak', chap.id === 'peak' || isBurst);
+  document.getElementById('chIcon').textContent = isBurst ? '⚡' : chap.icon;
   document.getElementById('chSym').textContent = ch.n;
-  document.getElementById('chTag').textContent = bLabel || ch.t;
+  document.getElementById('chTag').textContent = bLabel || chap.name;
+  if (chEnergyFillEl) chEnergyFillEl.style.width = `${Math.round(chap.energy * 100)}%`;
 };
 function updateMusicBtn(tr) {
   const b = document.getElementById('btnMusic');

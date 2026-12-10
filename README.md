@@ -1,20 +1,21 @@
 # 東京・灯火横丁 (Anki Yokocho)
 
-> **一个零外部框架、总核心仅 ~59 KB (gzip) 的纯 WebGL2 3D 东京雨夜日语生活沙盒 × DeepSeek 流式 AI NPC × AnkiConnect 实时联动。**
+> **一个零外部框架、总核心仅 ~65 KB (gzip) 的纯 WebGL2 HD-2D 东京雨夜日语生活沙盒 × 全员像素角色 × DeepSeek 流式 AI NPC × AnkiConnect 实时联动。**
 >
-> *A zero-framework WebGL2 3D rainy Tokyo backstreet for immersive Japanese learning — featuring 7 DeepSeek-powered AI NPCs (including an HD-2D pixel-art heroine), 30 interactive everyday items, ambient Tokyo rain + optional local BGM player, inline phrasing coaching, and real-time AnkiConnect SRS sync.*
+> *A zero-framework WebGL2 HD-2D rainy Tokyo backstreet for immersive Japanese learning — featuring 7 custom pixel-art DeepSeek AI NPCs, 30 interactive everyday items, ambient Tokyo rain + optional local BGM player, inline phrasing coaching, and real-time AnkiConnect SRS sync.*
 
 ![東京・灯火横丁 Preview](docs/preview.png)
 ![二次元看板娘 花音](docs/preview-kanon.png)
 
 ## ✨ 核心特性 (Highlights)
 
-- **极致轻量的纯程序化 3D 世界（零 3D 模型 / 零外部音频 / 零第三方 JS 库）**
-  - 全部前端逻辑与着色器集成在单个 [index.html](index.html)（gzip 仅 **~57.5 KB**）+ 1 张 `1.82 KB` 4 帧手绘像素图 [assets/kanon-pixel.png](assets/kanon-pixel.png)，未引入 Three.js 或任何外部框架。
+- **极致轻量的纯程序化 HD-2D 3D 世界（零 3D 模型 / 零外部音频 / 零第三方 JS 库）**
+  - 全部前端逻辑与着色器集成在单个 [index.html](index.html)（gzip 仅 **~57.5 KB**）+ 1 张 **`7.67 KB` 全员 7 位 NPC × 4 帧手绘像素精灵图集** [assets/npcs-pixel.png](assets/npcs-pixel.png)，未引入 Three.js 或任何外部框架。
   - 运行时通过 HTML5 Canvas 动态绘制 `1024×1024` 高清日文招牌图集：竖排发光招牌（`灯火ラーメン`、`純喫茶 琥珀`、`たこ焼き`）、蓝染 `麺` 暖帘、`24H あかりマート` 便利店门头、`あったか〜い / つめた〜い` 自贩机、LED 车站 `発車標`、`雨夜駅` 站牌、木牌菜单 `品書き` 与湿润斑马线。
   - 纯 GLSL ES 3.00 渲染雨滴涟漪倒影、多光源街灯、电线杆与弧形悬垂电线、斜落动画雨丝、摇曳赤提灯与飘落樱瓣；内置柔和东京雨声与交互音效，支持右上角 **`🎵 本地BGM`** 一键导入你自己的 MP3/WAV/FLAC 歌单播放（NPC 朗读日语时自动降低音乐音量）。
-- **把背卡片变成真实的东京生活体验（30 种可交互物品 + 7 位不同语域 AI NPC）**
-  - **🌸 花音（かのん · 桜坂高校看板娘 · HD-2D 像素精灵 + 动漫口语）**：仅 **1.82 KB** 的 4 帧纯手绘像素精灵图（`NEAREST` 锐利像素 + 3D 街灯受光与脚底阴影，像《八方旅人》一样立在 3D 雨夜街景中），自带呼吸、微风摆尾、定时眨眼；对话窗口复用同一张图同步切换 `^ ^` 开心笑眼 + 爱心星光！送她蜜瓜汽水、昭和硬布丁或章鱼烧会触发专属反应。
+- **把背卡片变成真实的东京生活体验（30 种可交互物品 + 全员 7 位 HD-2D 像素 AI NPC）**
+  - 全部 7 位角色均以《八方旅人》风格 `NEAREST` 锐利像素立绘立于 3D 雨夜街区，自带独立错峰呼吸、眨眼与脚底接触阴影，对话面板顶部同步展示各自的动态像素立绘（命中 Anki 目标词或送出喜欢的物品会触发 `^ ^` 开心笑眼与星光/爱心特效！）：
+  - **🌸 花音（かのん · 桜坂高校看板娘 · 动漫口语）**：樱粉双马尾水手服少女，最爱蜜瓜汽水、昭和硬布丁与章鱼烧。
   - **🏪 美咲**（24H 便利店店员 · 敬语）：从开放冷柜拿起三文鱼饭团或炸鸡便当 → 放进微波炉加热 → 拿去收银台结账；门口自贩机投币可得热玉米浓汤。
   - **🍜 源さん**（灯火拉面屋大将 · 温暖口语）：点盐味拉面、选面条硬度（`硬め`）、加面（`替え玉`）、点煎饺。
   - **☕ 蓮**（昭和純喫茶 琥珀 · 丁寧語）：虹吸咖啡、昭和硬布丁、蜜瓜汽水、可开关黑胶唱片机与东京晚报。

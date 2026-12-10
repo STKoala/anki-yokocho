@@ -51,19 +51,19 @@
     box-shadow: 0 0 14px rgba(103, 232, 249, 0.85);
   }
   #fpsBanner {
-    position: fixed; left: 50%; top: 50%; transform: translate(-50%, -50%);
+    position: fixed; left: 50%; top: 62px; transform: translateX(-50%);
     z-index: 23; pointer-events: none;
-    display: flex; flex-direction: column; align-items: center; gap: 6px;
-    padding: 13px 22px; border-radius: 16px;
+    display: flex; flex-direction: column; align-items: center; gap: 3px;
+    padding: 8px 18px; border-radius: 14px;
     background: rgba(9, 13, 24, 0.72); border: 1px solid rgba(255, 192, 212, 0.34);
     backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px);
-    box-shadow: 0 14px 40px rgba(0, 0, 0, 0.52);
+    box-shadow: 0 10px 28px rgba(0, 0, 0, 0.45);
     text-align: center; transition: opacity 0.2s, transform 0.2s;
   }
-  #fpsBanner .fb-title { font-size: 14px; font-weight: 700; color: #fff4f8; letter-spacing: 0.3px; }
-  #fpsBanner .fb-sub { font-size: 11.5px; color: #c4d0e6; }
+  #fpsBanner .fb-title { font-size: 13px; font-weight: 700; color: #fff4f8; letter-spacing: 0.3px; }
+  #fpsBanner .fb-sub { font-size: 11px; color: #c4d0e6; }
   body.fps-locked #fpsBanner, body.chat-open #fpsBanner, body.modal-open #fpsBanner {
-    opacity: 0; transform: translate(-50%, -44%) scale(0.96);
+    opacity: 0; transform: translate(-50%, -8px) scale(0.97);
   }
 
   /* World-space NPC nameplates */
@@ -269,9 +269,9 @@
   }
   #kanonPixelBox {
     width: 144px; height: 216px; margin-top: -6px;
-    background-image: url('assets/kanon-pixel.png');
+    background-image: url('assets/npcs-pixel.png');
     background-repeat: no-repeat;
-    background-size: 576px 216px;
+    background-size: 576px 1512px;
     background-position: 0px 0px;
     image-rendering: pixelated; image-rendering: crisp-edges;
   }
@@ -585,15 +585,15 @@
     </div>
   </div>
 
-  <!-- HD-2D Pixel Art Animated Portrait Stage (reuses 1.8KB assets/kanon-pixel.png!) -->
+  <!-- HD-2D Pixel Art Animated Portrait Stage (reuses 7.7KB assets/npcs-pixel.png for all 7 NPCs!) -->
   <div id="animeStage">
     <div class="pixel-portrait-frame">
       <div id="kanonPixelBox"></div>
     </div>
     <div class="anime-stage-info">
       <div class="anime-mood-pill" id="kanonMood">🌸 开心期待中 · HD-2D 像素看板娘</div>
-      <div class="anime-bio">桜坂高校2年の看板娘。雨夜の灯火横丁をお散歩中！</div>
-      <div class="anime-like">💝 最喜欢收到：🍈 蜜瓜汽水 · 🍮 昭和硬布丁 · 🐙 章鱼烧</div>
+      <div class="anime-bio" id="npcStageBio">桜坂高校2年の看板娘。雨夜の灯火横丁をお散歩中！</div>
+      <div class="anime-like" id="npcStageLike">💝 最喜欢收到：🍈 蜜瓜汽水 · 🍮 昭和硬布丁 · 🐙 章鱼烧</div>
     </div>
   </div>
 
@@ -735,10 +735,13 @@
 const NPCS = [
   {
     id: 'kanon', name: '花音（かのん）', role: '桜坂高校・灯火横丁の看板娘 · アニメ口調', icon: '🌸',
-    isAnimeGirl: true,
-    pos: [-4.5, 0.16, 3.2], faceYaw: 2.95, umbrella: [0.98, 0.56, 0.74],
+    spriteRow: 0, isAnimeGirl: true,
+    moodIdle: '🌸 开心期待中 · 女子高生口調',
+    bio: '桜坂高校2年の看板娘。雨夜の灯火横丁をお散歩中！',
+    likes: '💝 最喜欢收到：🍈 蜜瓜汽水 · 🍮 昭和硬布丁 · 🐙 章鱼烧',
+    favItems: ['cream_soda', 'pudding', 'takoyaki', 'corn_soup', 'ehagaki'],
+    pos: [-4.5, 0.16, 3.2], faceYaw: 2.95,
     camPos: [-4.2, 1.82, 0.0], lookAt: [-5.3, 1.32, 3.2],
-    coat: [0.96, 0.97, 1.0], apron: [0.14, 0.20, 0.38], hair: [0.98, 0.64, 0.78],
     persona: '花音 (Kanon) is an adorable, cheerful anime high-school girl (桜坂高校2年) wearing a navy sailor uniform with a crimson ribbon and sakura-pink twintails, standing by the glowing vermilion bridge under a pink translucent umbrella. She loves rainy Tokyo nights, melon cream soda, firm Showa pudding, takoyaki, and petting Kuro the black cat. She speaks bright, cute, natural anime-style Japanese (親しみやすい丁寧・タメ口ミックス: 「〜だよ！」「えへへ」「〜なんだ〜」「すごく嬉しい！」). If the player brings her melon soda, pudding, takoyaki, corn soup, or a sakura postcard, she gets thrilled!',
     greeting: 'あ、こんばんは！雨[あめ]の灯火横丁[ともしびよこちょう]で会[あ]えるなんて偶然[ぐうぜん]だね！えへへ、一緒[いっしょ]に商店街[しょうてんがい]をお散歩[さんぽ]しながら日本語[にほんご]でお話[はなし]しよっ？',
     greetingCn: '啊，晚上好！在雨夜的灯火横丁遇见你真巧呀！嘿嘿，要不要一边逛商店街一边用日语聊天呀？',
@@ -747,9 +750,13 @@ const NPCS = [
   },
   {
     id: 'ren', name: '蓮（れん）', role: '純喫茶 琥珀 マスター · 丁寧語', icon: '☕',
+    spriteRow: 1,
+    moodIdle: '☕ 静候光临 · 昭和纯喫茶丁寧語',
+    bio: '純喫茶「琥珀」的优雅咖啡师，擅长虹吸咖啡与黑胶唱片。',
+    likes: '☕ 招牌推荐：☕ 虹吸咖啡 · 🍮 昭和硬布丁 · 🍈 蜜瓜汽水',
+    favItems: ['siphon_coffee', 'pudding', 'cream_soda', 'newspaper'],
     pos: [-15.2, 0.16, -6.8], faceYaw: 0.15,
     camPos: [-12.5, 2.05, -2.2], lookAt: [-13.6, 1.55, -6.8],
-    coat: [0.24, 0.16, 0.14], apron: [0.86, 0.78, 0.64], hair: [0.12, 0.10, 0.12],
     persona: '蓮 (Ren) is the calm, refined master of 純喫茶 琥珀 (a retro Showa kissaten café in Tokyo). He brews siphon coffee, serves classic firm pudding (固めプリン) and melon cream soda, plays jazz vinyl, and speaks gentle, natural polite Japanese (丁寧語).',
     greeting: 'いらっしゃいませ。雨[あめ]の夜[よる]にようこそ。サイフォン珈琲[こーひー]と固[かた]めプリン、いかがですか？',
     greetingCn: '欢迎光临，雨夜辛苦了。要不要来一杯虹吸咖啡和招牌昭和硬布丁？',
@@ -758,9 +765,13 @@ const NPCS = [
   },
   {
     id: 'haru', name: 'ハル', role: 'たこ焼き屋台 · 元気な口調', icon: '🐙',
+    spriteRow: 2,
+    moodIdle: '🐙 铁板正旺 · 元气屋台口調',
+    bio: '石桥畔的元气章鱼烧小哥，雨夜里刚出炉的热乎章鱼烧香气扑鼻！',
+    likes: '🔥 摊位必点：🐙 现烤章鱼烧 · 🫧 弹珠汽水',
+    favItems: ['takoyaki', 'ramune', 'bento'],
     pos: [-7.4, 0.16, -6.7], faceYaw: -0.1,
     camPos: [-4.8, 2.05, -2.2], lookAt: [-6.0, 1.55, -6.7],
-    coat: [0.76, 0.22, 0.18], apron: [0.14, 0.16, 0.24], hair: [0.22, 0.14, 0.10], headband: true,
     persona: 'ハル (Haru) runs a lively takoyaki & ramune yatai stall beside the canal bridge. Cheerful, warm, talks in friendly casual-polite Tokyo street Japanese about sizzling takoyaki, sauces, rain, and unwinding after work.',
     greeting: 'へい、いらっしゃい！今[いま]ちょうど焼[や]きたてのたこ焼[や]きが上[あ]がったよ！ソースとマヨ、多[おお]めにする？',
     greetingCn: '嘿，欢迎光临！刚出炉热乎乎的章鱼烧！酱汁和蛋黄酱要多加点吗？',
@@ -769,9 +780,13 @@ const NPCS = [
   },
   {
     id: 'gensan', name: '源さん', role: '灯火ラーメン 大将 · 温かい口調', icon: '🍜',
+    spriteRow: 3,
+    moodIdle: '🍜 汤头滚烫 · 昭和大将温情口調',
+    bio: '灯火拉面屋的爽朗老师傅，一碗滚烫盐味拉面驱散雨夜寒意。',
+    likes: '🍜 招牌菜单：🍜 盐味拉面 · 🥟 铁板煎饺 · 🍵 热麦茶',
+    favItems: ['ramen', 'gyoza', 'mugicha'],
     pos: [7.4, 0.16, -6.7], faceYaw: -0.05,
     camPos: [4.8, 2.05, -2.2], lookAt: [8.8, 1.55, -6.7],
-    coat: [0.14, 0.20, 0.36], apron: [0.92, 0.90, 0.85], hair: [0.36, 0.36, 0.40], headband: true,
     persona: '源さん (Gen-san) is the warm-hearted veteran master of 灯火ラーメン. Speaks heartfelt everyday Japanese (warm Showa master tone) about noodle firmness (硬め/普通), steaming salt ramen soup, gyoza, and comforting tired folks on rainy nights.',
     greeting: 'おう、いらっしゃい！雨[あめ]で冷[ひ]えただろ？とりあえず熱々[あつあつ]の塩[しお]ラーメン、麺[めん]の硬[かた]さはどうする？',
     greetingCn: '哟，欢迎！淋雨冷坏了吧？先来碗滚烫的盐味拉面，面条硬度要哪种？',
@@ -780,9 +795,13 @@ const NPCS = [
   },
   {
     id: 'misaki', name: '美咲（みさき）', role: '24H あかりマート店員 · 敬語', icon: '🏪',
-    pos: [15.4, 0.16, -6.6], faceYaw: -0.15,
-    camPos: [12.4, 2.05, -2.2], lookAt: [16.8, 1.55, -6.6],
-    coat: [0.15, 0.56, 0.44], apron: [0.96, 0.97, 0.98], hair: [0.16, 0.12, 0.12],
+    spriteRow: 4,
+    moodIdle: '🏪 欢迎光临 · 地道便利店敬語',
+    bio: '24H「あかりマート」元气店员，陪你练习日本便利店结账与日常敬语。',
+    likes: '🛍️ 常聊商品：🍱 炸鸡便当 · 🍙 三文鱼饭团 · 🌽 热玉米浓汤',
+    favItems: ['bento', 'onigiri', 'corn_soup', 'umbrella_clear'],
+    pos: [16.10, 0.16, -6.6], faceYaw: -0.15,
+    camPos: [16.3, 2.02, -1.8], lookAt: [16.9, 1.38, -6.6],
     persona: '美咲 (Misaki) is a bright, helpful clerk at 24H あかりマート (Tokyo convenience store) next to a glowing vending machine. Uses authentic Japanese konbini checkout phrases (お弁当温めますか、レジ袋はご利用ですか、お会計、小銭、ICカード) and chats warmly about snacks and late-night shifts.',
     greeting: 'いらっしゃいませ！雨[あめ]の中[なか]お疲[つか]れ様[さま]です。お弁当[べんとう]や飲[の]み物[もの]、お会計[かいけい]でしょうか？',
     greetingCn: '欢迎光临！雨天辛苦啦。便当或饮品现在结账吗？',
@@ -791,9 +810,13 @@ const NPCS = [
   },
   {
     id: 'kenta', name: '健太（けんた）', role: '雨夜駅 駅員 · 丁寧な案内', icon: '🚉',
+    spriteRow: 5,
+    moodIdle: '🚉 值班案内中 · 礼貌电车敬語',
+    bio: '雨夜駅尽职温柔的年轻站务员，帮你搞定换乘、购票与末班车！',
+    likes: '🚉 常聊话题：🎫 电车车票 · 💳 IC 卡闸机 · 🚃 换乘与终电',
+    favItems: ['ticket', 'ic_card', 'corn_soup'],
     pos: [15.8, 0.16, 6.0], faceYaw: 3.1,
     camPos: [12.8, 2.05, 1.6], lookAt: [14.6, 1.55, 6.0],
-    coat: [0.14, 0.22, 0.38], apron: [0.22, 0.30, 0.48], hair: [0.12, 0.12, 0.14], cap: true,
     persona: '健太 (Kenta) is a polite, reassuring Tokyo train station attendant standing near the ticket machine (券売機), IC card gate, and LED departure board at 雨夜駅 (Amayo Station). Helps travelers with train routes, transfers (乗り換え), last train (終電), rain delays (見合わせ), and tickets.',
     greeting: 'こんばんは、雨夜駅[あまよえき]へようこそ。大雨[おおあめ]で少[すこ]し遅[おく]れていますが、新宿方面[しんじゅくほうめん]の終電[しゅうでん]はまだ間[ま]に合[あ]いますよ。',
     greetingCn: '晚上好，欢迎来到雨夜站。虽然大雨稍微晚点了，但往新宿方向的末班车还赶得上哦。',
@@ -802,8 +825,12 @@ const NPCS = [
   },
   {
     id: 'yuki', name: 'ユキ', role: '桜の小社・古書路地 · 優しい丁寧語', icon: '⛩️',
-    pos: [-9.2, 0.16, 6.1], faceYaw: 3.1, umbrella: [0.95, 0.80, 0.86],
-    coat: [0.46, 0.24, 0.38], apron: [0.94, 0.86, 0.90], hair: [0.14, 0.10, 0.14],
+    spriteRow: 6,
+    moodIdle: '⛩️ 翻阅旧书中 · 温柔文艺丁寧語',
+    bio: '樱花小社与旧书摊的安静守望者，喜欢黑猫克罗、雨声与怀旧书页。',
+    likes: '📖 喜欢的事物：📖 旧文库本 · 💌 樱花明信片 · 🐈 黑猫克罗',
+    favItems: ['bunko_book', 'ehagaki', 'ema', 'kuro_cat'],
+    pos: [-9.2, 0.16, 6.1], faceYaw: 3.1,
     camPos: [-6.4, 2.05, 1.6], lookAt: [-10.4, 1.55, 6.1],
     persona: 'ユキ (Yuki) is a gentle booklover tending the secondhand bunko bookstall next to the Sakura Mini-Shrine and black cat Kuro. Speaks warm, evocative Japanese about seasons, rain, sakura petals, nostalgic alleys (懐かしい), wishing ema plaques, and reading.',
     greeting: 'こんばんは。桜[さくら]の花[はな]びらと雨音[あまおと]、なんだか懐[なつ]かしい夜[よる]ですね。黒猫[くろねこ]のクロにも会[あ]いましたか？',
@@ -1785,40 +1812,12 @@ function buildTokyoWorld() {
     }
   }
 
-  // --- REFINED DYNAMIC MESHES (Lanterns, Multi-Part Layered NPCs, Selection Ring) ---
+  // --- REFINED DYNAMIC MESHES (Lanterns, Selection Ring, HD-2D Pixel Sprite Billboard) ---
   const lanternM = new MeshBuilder();
   lanternM.cyl(0, 0.28, 0, 0.02, 0.02, 0.35, 6, [0.1,0.1,0.1], 0, 0);
   lanternM.sph(0, -0.05, 0, 0.25, 0.34, 0.25, 12, [1.0,0.34,0.20], 5, 1.55);
   lanternM.cyl(0, 0.26, 0, 0.14, 0.14, 0.06, 8, [0.12,0.10,0.10], 0, 0);
   lanternM.cyl(0, -0.36, 0, 0.14, 0.14, 0.06, 8, [0.12,0.10,0.10], 0, 0);
-
-  // Refined Multi-Part Stylized NPC Meshes (legs + torso + arms + apron + head/hair/eyes)
-  const npcBody = new MeshBuilder();
-  npcBody.cyl(-0.11, 0.28, 0, 0.08, 0.09, 0.56, 8, [0.22,0.24,0.30], 0, 0); // Legs
-  npcBody.cyl( 0.11, 0.28, 0, 0.08, 0.09, 0.56, 8, [0.22,0.24,0.30], 0, 0);
-  npcBody.cyl(0, 0.88, 0, 0.24, 0.19, 0.68, 12, [1,1,1], 0, 0); // Coat / Jacket (tinted!)
-  npcBody.cyl(-0.27, 0.86, 0, 0.065, 0.075, 0.54, 8, [0.92,0.92,0.95], 0, 0); // Arms
-  npcBody.cyl( 0.27, 0.86, 0, 0.065, 0.075, 0.54, 8, [0.92,0.92,0.95], 0, 0);
-
-  const npcApron = new MeshBuilder();
-  npcApron.box(0, 0.72, 0.19, 0.34, 0.62, 0.06, [1,1,1], 0, 0); // Apron / Vest front
-
-  const npcHead = new MeshBuilder();
-  npcHead.cyl(0, 1.26, 0, 0.07, 0.07, 0.12, 8, [0.94,0.80,0.70], 0, 0); // Neck
-  npcHead.sph(0, 1.46, 0, 0.20, 0.22, 0.20, 12, [0.95,0.81,0.72], 0, 0); // Face
-  npcHead.box(-0.07, 1.47, 0.185, 0.036, 0.036, 0.02, [0.10,0.09,0.12], 0, 0); // Eyes
-  npcHead.box( 0.07, 1.47, 0.185, 0.036, 0.036, 0.02, [0.10,0.09,0.12], 0, 0);
-
-  const npcHair = new MeshBuilder();
-  npcHair.sph(0, 1.54, -0.03, 0.215, 0.17, 0.215, 12, [1,1,1], 0, 0);
-  npcHair.box(0, 1.45, -0.15, 0.34, 0.26, 0.14, [1,1,1], 0, 0);
-
-  const npcBand = new MeshBuilder();
-  npcBand.cyl(0, 1.56, 0, 0.215, 0.215, 0.065, 12, [0.98,0.96,0.92], 0, 0.2); // Chef hachimaki
-
-  const umb = new MeshBuilder();
-  umb.cyl(0.26, 1.55, 0.08, 0.02, 0.02, 0.98, 6, [0.22,0.22,0.26], 0, 0);
-  umb.cyl(0.26, 2.09, 0.08, 0.70, 0.05, 0.26, 12, [1,1,1], 0, 0.15);
 
   const ring = new MeshBuilder();
   ring.cyl(0, 0, 0, 0.38, 0.38, 0.04, 18, [0.55,0.94,1.0], 7, 1.6);
@@ -1832,9 +1831,7 @@ function buildTokyoWorld() {
 
   return {
     staticData: m.toF32(), lanternData: lanternM.toF32(),
-    bodyData: npcBody.toF32(), apronData: npcApron.toF32(), headData: npcHead.toF32(),
-    hairData: npcHair.toF32(), bandData: npcBand.toF32(), umbData: umb.toF32(), ringData: ring.toF32(),
-    spQuadData: spQuad.toF32(), shDiscData: shDisc.toF32(),
+    ringData: ring.toF32(), spQuadData: spQuad.toF32(), shDiscData: shDisc.toF32(),
     animLanterns
   };
 }
@@ -1894,6 +1891,7 @@ out vec4 fragColor;
 uniform sampler2D uAtlas;
 uniform sampler2D uSpriteTex;
 uniform float uSpriteFrame;
+uniform float uSpriteRow;
 uniform vec3 uCamPos, uLightPos[10], uLightCol[10], uPulsePos;
 uniform float uTime, uAwakening, uPulseAmt;
 float h21(vec2 p){p=fract(p*vec2(234.34,435.345));p+=dot(p,p+34.23);return fract(p.x*p.y);}
@@ -1903,8 +1901,8 @@ void main(){
   float rough = 0.72, wet = 0.0, em = vE; int mat = int(vM + 0.5);
 
   if (mat == 11) {
-    // HD-2D Crisp Pixel-Art Character Billboard Sprite (Octopath Traveler style!)
-    vec2 suv = vec2((vUv.x + uSpriteFrame) * 0.25, vUv.y);
+    // HD-2D Crisp Pixel-Art Character Billboard Sprite (7-character x 4-frame Octopath style!)
+    vec2 suv = vec2((vUv.x + uSpriteFrame) * 0.25, (vUv.y + uSpriteRow) / 7.0);
     vec4 sp = texture(uSpriteTex, suv);
     if (sp.a < 0.5) discard;
     base = pow(sp.rgb, vec3(2.2));
@@ -2024,16 +2022,14 @@ function mkVAO(f32) {
 }
 
 const atlasTex = createJapaneseAtlasTexture(gl);
-const spriteTex = createPixelSpriteTexture(gl, 'assets/kanon-pixel.png');
+const spriteTex = createPixelSpriteTexture(gl, 'assets/npcs-pixel.png');
 const skyProg = mkProg(SKY_VS, SKY_FS);
 const worldProg = mkProg(WORLD_VS, WORLD_FS);
 const rainProg = mkProg(RAIN_VS, RAIN_FS);
 const partProg = mkProg(PART_VS, PART_FS);
 
 const geo = buildTokyoWorld();
-const mStatic = mkVAO(geo.staticData), mLantern = mkVAO(geo.lanternData);
-const mBody = mkVAO(geo.bodyData), mApron = mkVAO(geo.apronData), mHead = mkVAO(geo.headData);
-const mHair = mkVAO(geo.hairData), mBand = mkVAO(geo.bandData), mUmb = mkVAO(geo.umbData), mRing = mkVAO(geo.ringData);
+const mStatic = mkVAO(geo.staticData), mLantern = mkVAO(geo.lanternData), mRing = mkVAO(geo.ringData);
 const mSpQuad = mkVAO(geo.spQuadData), mShDisc = mkVAO(geo.shDiscData);
 
 // Rain streak line buffer (260 slanted streaks = 520 vertices)
@@ -2319,28 +2315,31 @@ function renderSparks(sparks) {
   }));
 }
 
-// Synced HD-2D 4-Frame Pixel Animation Controller (drives BOTH 3D Billboard Sprite & Chat Portrait!)
-let kanonMoodTimer = null, kanonMoodState = 'normal', kanonBlinkUntil = 0;
-function setKanonMood(mood, label) {
+// Synced HD-2D 4-Frame Pixel Animation Controller for ALL 7 NPCs (3D Billboards + Chat Portraits!)
+const npcMoodUntil = {}, npcMoodTimer = {};
+function setNpcMood(npc, mood, label) {
+  if (!npc) return;
   const pill = document.getElementById('kanonMood');
-  kanonMoodState = mood;
-  if (pill && label) pill.textContent = label;
-  clearTimeout(kanonMoodTimer);
-  if (mood !== 'normal') {
-    kanonMoodTimer = setTimeout(() => {
-      kanonMoodState = 'normal';
-      if (pill) pill.textContent = '🌸 开心期待中 · HD-2D 像素看板娘';
-    }, 5600);
+  clearTimeout(npcMoodTimer[npc.id]);
+  if (mood === 'normal') {
+    npcMoodUntil[npc.id] = 0;
+    if (pill && state.activeNpc?.id === npc.id) pill.textContent = label || npc.moodIdle;
+  } else {
+    npcMoodUntil[npc.id] = performance.now() + 5400;
+    if (pill && state.activeNpc?.id === npc.id && label) pill.textContent = label;
+    npcMoodTimer[npc.id] = setTimeout(() => {
+      npcMoodUntil[npc.id] = 0;
+      if (pill && state.activeNpc?.id === npc.id) pill.textContent = npc.moodIdle;
+    }, 5400);
   }
 }
-function getKanonSpriteFrame(nowMs) {
-  if (kanonMoodState === 'happy' || kanonMoodState === 'blush') return 3;
-  if (nowMs < kanonBlinkUntil) return 2;
-  return (Math.floor(nowMs / 1050) % 2 === 0) ? 0 : 1;
+function getNpcSpriteFrame(npc, nowMs) {
+  if ((npcMoodUntil[npc.id] || 0) > nowMs) return 3; // Happy ^ ^ + sparkles!
+  const row = npc.spriteRow || 0;
+  // Natural staggered blinking & breathing per character so the cast feels truly alive!
+  if (((nowMs + row * 1170) % 3800) < 160) return 2;
+  return (Math.floor((nowMs + row * 410) / 1050) % 2 === 0) ? 0 : 1;
 }
-setInterval(() => {
-  if (kanonMoodState === 'normal') kanonBlinkUntil = performance.now() + 150;
-}, 3500);
 
 function openNpcChat(npc) {
   sound.init();
@@ -2356,11 +2355,12 @@ function openNpcChat(npc) {
 
   const panel = document.getElementById('chatPanel');
   panel.classList.toggle('hide-furi', !state.showFurigana);
-  document.getElementById('animeStage').classList.toggle('show', !!npc.isAnimeGirl);
-  if (npc.isAnimeGirl) {
-    const isFav = state.heldItem && ['cream_soda','pudding','takoyaki','corn_soup','ehagaki'].includes(state.heldItem.id);
-    setKanonMood(isFav ? 'happy' : 'normal', isFav ? '✨ 哇！是我最喜欢的礼物〜！' : '🌸 开心期待中 · 女子高生口調');
-  }
+  // Show crisp HD-2D animated pixel portrait stage for ALL 7 NPCs!
+  document.getElementById('animeStage').classList.add('show');
+  document.getElementById('npcStageBio').textContent = npc.bio || npc.role;
+  document.getElementById('npcStageLike').textContent = npc.likes || '';
+  const isFav = !!(state.heldItem && npc.favItems?.includes(state.heldItem.id));
+  setNpcMood(npc, isFav ? 'happy' : 'normal', isFav ? `✨ 太棒啦！正好是 ${npc.name.split('（')[0]} 喜欢的！` : npc.moodIdle);
   document.getElementById('chatAva').textContent = npc.icon;
   document.getElementById('chatNpcName').textContent = npc.name;
   document.getElementById('chatNpcRole').textContent = npc.role;
@@ -2481,10 +2481,8 @@ Rules:
     const localHits = detectAnkiLocal(text, state.activeMissionCards);
     const hits = [...new Set([...(Array.isArray(res.matched_anki_ids)?res.matched_anki_ids:[]), ...localHits])].filter(id => valid.has(id));
     for (const cid of hits) { const c = state.cards.find(x => x.id === cid); if (c?.due) await markCardMastered(c, 3); }
-    if (npc.isAnimeGirl) {
-      if (hits.length) setKanonMood('happy', '✨ 太厉害啦！自然用出了目标日语词！');
-      else if (/可愛|かわいい|好[すき]|うれし|嬉し|ありがとう|メロン|プリン|たこ焼/.test(text)) setKanonMood('blush', '💕 诶嘿嘿…突然这么说有点害羞呢');
-    }
+    if (hits.length) setNpcMood(npc, 'happy', '✨ 太厉害啦！自然用出了目标日语词！');
+    else if (/可愛|かわいい|好[すき]|うれし|嬉し|ありがとう|おいし|美味し|ごちそう|素敵|最高/.test(text)) setNpcMood(npc, 'happy', `${npc.icon} 听到这句话很开心呢！`);
 
     const replyText = res.reply || 'なるほど、いいですね！';
     hist.push({ role:'npc', text:replyText, cn:res.translation||'', better:res.better_version||'', coaching:res.coaching||'', hits });
@@ -2855,7 +2853,7 @@ document.getElementById('fileImport').addEventListener('change', async e => {
 // 12. MAIN 60FPS WEBGL2 RENDER LOOP
 // ============================================================================
 const uS = { r:gl.getUniformLocation(skyProg,'uCamRight'), u:gl.getUniformLocation(skyProg,'uCamUp'), f:gl.getUniformLocation(skyProg,'uCamFwd'), a:gl.getUniformLocation(skyProg,'uAspect'), t:gl.getUniformLocation(skyProg,'uTanHalfFov'), tm:gl.getUniformLocation(skyProg,'uTime'), aw:gl.getUniformLocation(skyProg,'uAwakening') };
-const uW = { vp:gl.getUniformLocation(worldProg,'uViewProj'), m:gl.getUniformLocation(worldProg,'uModel'), ti:gl.getUniformLocation(worldProg,'uTint'), cp:gl.getUniformLocation(worldProg,'uCamPos'), tm:gl.getUniformLocation(worldProg,'uTime'), aw:gl.getUniformLocation(worldProg,'uAwakening'), lp:gl.getUniformLocation(worldProg,'uLightPos'), lc:gl.getUniformLocation(worldProg,'uLightCol'), pp:gl.getUniformLocation(worldProg,'uPulsePos'), pa:gl.getUniformLocation(worldProg,'uPulseAmt'), at:gl.getUniformLocation(worldProg,'uAtlas'), st:gl.getUniformLocation(worldProg,'uSpriteTex'), sf:gl.getUniformLocation(worldProg,'uSpriteFrame') };
+const uW = { vp:gl.getUniformLocation(worldProg,'uViewProj'), m:gl.getUniformLocation(worldProg,'uModel'), ti:gl.getUniformLocation(worldProg,'uTint'), cp:gl.getUniformLocation(worldProg,'uCamPos'), tm:gl.getUniformLocation(worldProg,'uTime'), aw:gl.getUniformLocation(worldProg,'uAwakening'), lp:gl.getUniformLocation(worldProg,'uLightPos'), lc:gl.getUniformLocation(worldProg,'uLightCol'), pp:gl.getUniformLocation(worldProg,'uPulsePos'), pa:gl.getUniformLocation(worldProg,'uPulseAmt'), at:gl.getUniformLocation(worldProg,'uAtlas'), st:gl.getUniformLocation(worldProg,'uSpriteTex'), sf:gl.getUniformLocation(worldProg,'uSpriteFrame'), sr:gl.getUniformLocation(worldProg,'uSpriteRow') };
 const uR = { vp:gl.getUniformLocation(rainProg,'uViewProj') };
 const uP = { vp:gl.getUniformLocation(partProg,'uViewProj'), dpr:gl.getUniformLocation(partProg,'uDpr') };
 const idMat = mat4Id(), skyVAO = gl.createVertexArray();
@@ -2993,14 +2991,15 @@ function loop(now) {
   gl.uniform1f(uS.a, asp); gl.uniform1f(uS.t, Math.tan(cam.fov*0.5)); gl.uniform1f(uS.tm, t); gl.uniform1f(uS.aw, state.awakening);
   gl.bindVertexArray(skyVAO); gl.drawArrays(gl.TRIANGLES, 0, 3);
 
-  // 2. Textured Japanese Alley & Multi-Part Characters
+  // 2. Textured Japanese Alley & All 7 HD-2D Pixel-Art Characters
   gl.enable(gl.DEPTH_TEST); gl.enable(gl.CULL_FACE); gl.useProgram(worldProg);
   gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, atlasTex); gl.uniform1i(uW.at, 0);
   gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, spriteTex); gl.uniform1i(uW.st, 1);
-  const kFrame = getKanonSpriteFrame(now);
-  gl.uniform1f(uW.sf, kFrame);
   const pBox = document.getElementById('kanonPixelBox');
-  if (pBox && state.activeNpc?.isAnimeGirl) pBox.style.backgroundPosition = `${-kFrame * 144}px 0px`;
+  if (pBox && state.activeNpc) {
+    const af = getNpcSpriteFrame(state.activeNpc, now);
+    pBox.style.backgroundPosition = `${-af * 144}px ${-(state.activeNpc.spriteRow || 0) * 216}px`;
+  }
   gl.uniformMatrix4fv(uW.vp, false, cam.viewProj); gl.uniform3fv(uW.cp, cam.pos);
   gl.uniform1f(uW.tm, t); gl.uniform1f(uW.aw, state.awakening);
   gl.uniform3fv(uW.lp, LIGHT_POS); gl.uniform3fv(uW.lc, LIGHT_COL);
@@ -3016,30 +3015,19 @@ function loop(now) {
     gl.uniform3fv(uW.ti, l.col); gl.drawArrays(gl.TRIANGLES, 0, mLantern.count);
   }
 
+  // Render ALL 7 NPCs as crisp HD-2D Octopath-Style Pixel Billboards + Grounded Contact Shadows!
+  gl.uniform3f(uW.ti, 1,1,1);
   for (let i=0;i<NPCS.length;i++) {
-    const n = NPCS[i], br = 1 + Math.sin(t*2.1+i)*0.018;
-    const dist = Math.hypot(cam.pos[0]-n.pos[0], cam.pos[2]-n.pos[2]);
-    const yaw = dist < 9.5 ? Math.atan2(cam.pos[0]-n.pos[0], cam.pos[2]-n.pos[2]) : n.faceYaw + Math.sin(t*0.5+i)*0.14;
-    const mm = mat4TRS(n.pos[0], n.pos[1], n.pos[2], 0, yaw, 0, 1, br, 1);
-    gl.uniformMatrix4fv(uW.m, false, mm);
-    if (n.isAnimeGirl) {
-      // HD-2D Octopath-Style Pixel Billboard Sprite (always cleanly faces camera + grounded shadow!)
-      const bYaw = Math.atan2(cam.pos[0]-n.pos[0], cam.pos[2]-n.pos[2]);
-      gl.uniform3f(uW.ti, 1,1,1);
-      gl.uniformMatrix4fv(uW.m, false, mat4TRS(n.pos[0], 0.0, n.pos[2], 0, bYaw, 0, 1, 1, 1));
-      gl.bindVertexArray(mShDisc.vao); gl.drawArrays(gl.TRIANGLES, 0, mShDisc.count);
-      gl.disable(gl.CULL_FACE);
-      gl.uniformMatrix4fv(uW.m, false, mat4TRS(n.pos[0], n.pos[1]-0.10, n.pos[2], 0, bYaw, 0, 1, 1, 1));
-      gl.bindVertexArray(mSpQuad.vao); gl.drawArrays(gl.TRIANGLES, 0, mSpQuad.count);
-      gl.enable(gl.CULL_FACE);
-      continue;
-    }
-    gl.uniform3fv(uW.ti, n.coat); gl.bindVertexArray(mBody.vao); gl.drawArrays(gl.TRIANGLES, 0, mBody.count);
-    gl.uniform3fv(uW.ti, n.apron); gl.bindVertexArray(mApron.vao); gl.drawArrays(gl.TRIANGLES, 0, mApron.count);
-    gl.uniform3f(uW.ti, 1,1,1); gl.bindVertexArray(mHead.vao); gl.drawArrays(gl.TRIANGLES, 0, mHead.count);
-    gl.uniform3fv(uW.ti, n.hair); gl.bindVertexArray(mHair.vao); gl.drawArrays(gl.TRIANGLES, 0, mHair.count);
-    if (n.headband || n.cap) { gl.uniform3f(uW.ti, n.cap?0.16:1, n.cap?0.24:1, n.cap?0.42:1); gl.bindVertexArray(mBand.vao); gl.drawArrays(gl.TRIANGLES, 0, mBand.count); }
-    if (n.umbrella) { gl.uniform3fv(uW.ti, n.umbrella); gl.bindVertexArray(mUmb.vao); gl.drawArrays(gl.TRIANGLES, 0, mUmb.count); }
+    const n = NPCS[i];
+    const bYaw = Math.atan2(cam.pos[0]-n.pos[0], cam.pos[2]-n.pos[2]);
+    gl.uniformMatrix4fv(uW.m, false, mat4TRS(n.pos[0], 0.0, n.pos[2], 0, bYaw, 0, 1, 1, 1));
+    gl.bindVertexArray(mShDisc.vao); gl.drawArrays(gl.TRIANGLES, 0, mShDisc.count);
+    gl.uniform1f(uW.sf, getNpcSpriteFrame(n, now));
+    gl.uniform1f(uW.sr, n.spriteRow || 0);
+    gl.disable(gl.CULL_FACE);
+    gl.uniformMatrix4fv(uW.m, false, mat4TRS(n.pos[0], n.pos[1]-0.10, n.pos[2], 0, bYaw, 0, 1, 1, 1));
+    gl.bindVertexArray(mSpQuad.vao); gl.drawArrays(gl.TRIANGLES, 0, mSpQuad.count);
+    gl.enable(gl.CULL_FACE);
   }
 
   const hi = state.hoveredTarget?.type==='item' ? state.hoveredTarget.obj : (state.nearTarget?.type==='item' ? state.nearTarget.obj : null);

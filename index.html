@@ -27,23 +27,43 @@
     font-family: -apple-system, BlinkMacSystemFont, "Hiragino Sans", "Hiragino Kaku Gothic ProN", "Noto Sans JP", "PingFang SC", "Microsoft YaHei", sans-serif;
     user-select: none; -webkit-user-select: none;
   }
-  #glCanvas { position: fixed; inset: 0; width: 100%; height: 100%; display: block; cursor: crosshair; }
+  #glCanvas { position: fixed; inset: 0; width: 100%; height: 100%; display: block; cursor: default; }
   #glCanvas.hovering { cursor: pointer; }
 
-  /* Subtle center reticle (enhanced in Pointer Lock FPS mode) */
+  /* Pure FPS Center Crosshair & Entry Banner */
   #crosshair {
     position: fixed; left: 50%; top: 50%; transform: translate(-50%, -50%);
-    width: 8px; height: 8px; border-radius: 50%;
-    border: 1.5px solid rgba(255, 240, 225, 0.45);
-    background: rgba(255, 240, 225, 0.18);
-    pointer-events: none; z-index: 22;
-    opacity: 0; transition: opacity 0.18s, transform 0.15s, border-color 0.15s;
+    width: 10px; height: 10px; border-radius: 50%;
+    border: 1.8px solid rgba(255, 245, 235, 0.78);
+    background: rgba(255, 245, 235, 0.25);
+    box-shadow: 0 0 8px rgba(0, 0, 0, 0.65);
+    pointer-events: none; z-index: 24;
+    opacity: 0; transition: opacity 0.16s, transform 0.14s, border-color 0.14s;
+  }
+  #crosshair::after {
+    content: ""; position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%);
+    width: 2.5px; height: 2.5px; border-radius: 50%; background: #fff;
   }
   body.fps-locked #crosshair { opacity: 1; }
   body.fps-locked.aim-hit #crosshair {
     transform: translate(-50%, -50%) scale(1.65);
-    border-color: var(--cyan); background: rgba(103, 232, 249, 0.35);
-    box-shadow: 0 0 12px rgba(103, 232, 249, 0.7);
+    border-color: var(--cyan); background: rgba(103, 232, 249, 0.28);
+    box-shadow: 0 0 14px rgba(103, 232, 249, 0.85);
+  }
+  #fpsBanner {
+    position: fixed; left: 50%; top: 50%; transform: translate(-50%, -50%);
+    z-index: 23; pointer-events: none;
+    display: flex; flex-direction: column; align-items: center; gap: 6px;
+    padding: 13px 22px; border-radius: 16px;
+    background: rgba(9, 13, 24, 0.72); border: 1px solid rgba(255, 192, 212, 0.34);
+    backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px);
+    box-shadow: 0 14px 40px rgba(0, 0, 0, 0.52);
+    text-align: center; transition: opacity 0.2s, transform 0.2s;
+  }
+  #fpsBanner .fb-title { font-size: 14px; font-weight: 700; color: #fff4f8; letter-spacing: 0.3px; }
+  #fpsBanner .fb-sub { font-size: 11.5px; color: #c4d0e6; }
+  body.fps-locked #fpsBanner, body.chat-open #fpsBanner, body.modal-open #fpsBanner {
+    opacity: 0; transform: translate(-50%, -44%) scale(0.96);
   }
 
   /* World-space NPC nameplates */
@@ -430,6 +450,10 @@
 
 <canvas id="glCanvas"></canvas>
 <div id="crosshair"></div>
+<div id="fpsBanner">
+  <div class="fb-title">🎮 点击画面进入 FPS 自由视角</div>
+  <div class="fb-sub">移动鼠标 360° 环顾 · WASD 漫步 · 准星对准后左键 / E 交互 · Esc 呼出鼠标</div>
+</div>
 <div id="pinLayer"></div>
 
 <div id="hoverTip">
@@ -461,7 +485,7 @@
       <button data-spot="kissaten">☕ 纯喫茶·屋台</button>
       <button data-spot="shrine">⛩️ 神社·车站</button>
     </div>
-    <button class="pill-btn active" id="btnMouseMode" title="切换鼠标随动 / 360° 锁定视角">👁️ 鼠标随动</button>
+    <button class="pill-btn active" id="btnMouseMode" title="点击进入 FPS 鼠标锁定视角 (Esc 解锁)">🎮 FPS 视角</button>
   </div>
 
   <div class="hud-group">
@@ -480,11 +504,10 @@
     <canvas id="minimapCanvas" width="192" height="86"></canvas>
   </div>
   <div class="hint-bar">
-    <span><kbd>移动鼠标</kbd> 直接转视角</span>
-    <span><kbd>点击空地</kbd> 锁定360°视角</span>
+    <span><kbd>点击画面</kbd> FPS 鼠标视角</span>
     <span><kbd>WASD</kbd> 漫步</span>
-    <span><kbd>E / 左键</kbd> 互动与对话</span>
-    <span><kbd>Esc</kbd> 解锁鼠标</span>
+    <span><kbd>左键 / E</kbd> 准星交互与对话</span>
+    <span><kbd>Esc</kbd> 释放鼠标</span>
   </div>
 </div>
 
@@ -1877,15 +1900,13 @@ function spawnBurst(pos, col=[1,0.74,0.82]) {
 }
 
 // ============================================================================
-// 8. ZERO-DRAG MOUSE-LOOK CAMERA (Free Mouse Follow + Optional 360° Pointer Lock!)
+// 8. PURE FPS POINTER-LOCK CAMERA (True 360° Mouse Look + Steady UI Mode)
 // ============================================================================
 const cam = {
   pos: [-0.8, 2.25, 2.8], yaw: 0.35, pitch: -0.06,
   targetPos: null, targetYaw: 0, targetPitch: 0, startPos: null, startYaw: 0, startPitch: 0, glideT: 1,
   fov: 55*Math.PI/180, walkBob: 0, stepAcc: 0,
-  right: [1,0,0], up: [0,1,0], fwd: [0,0,-1], viewProj: mat4Id(),
-  mouseFollow: true, // Zero-drag smooth mouse-look enabled by default!
-  lastPtrX: null, lastPtrY: null, edgeTurn: 0
+  right: [1,0,0], up: [0,1,0], fwd: [0,0,-1], viewProj: mat4Id()
 };
 function glideTo(pos, look) {
   cam.startPos = [...cam.pos]; cam.startYaw = cam.yaw; cam.startPitch = cam.pitch;
@@ -2282,13 +2303,13 @@ function updateHoverTooltip(hit, sx, sy) {
       document.getElementById('htIcon').textContent = it.icon;
       document.getElementById('htName').innerHTML = renderRuby(it.name);
       document.getElementById('htCn').textContent = it.cn;
-      document.getElementById('htAct').textContent = it.actionText || (it.pickable ? '点击拿起' : '点击互动');
+      document.getElementById('htAct').textContent = state.fpsLocked ? `[左键 / E] ${it.actionText || (it.pickable ? '拿起' : '互动')}` : '点击进入 FPS 视角';
     } else {
       const n = hit.obj;
       document.getElementById('htIcon').textContent = n.icon;
       document.getElementById('htName').textContent = n.name;
       document.getElementById('htCn').textContent = n.role;
-      document.getElementById('htAct').textContent = '点击开始日语对话';
+      document.getElementById('htAct').textContent = state.fpsLocked ? '[左键 / E] 日语对话' : '点名牌或进 FPS 对话';
     }
     tip.classList.add('show');
   } else {
@@ -2297,84 +2318,72 @@ function updateHoverTooltip(hit, sx, sy) {
 }
 
 function isAnyModalOrChatOpen() {
-  return !!(state.activeNpc || document.getElementById('aiModal').classList.contains('open') || document.getElementById('ankiModal').classList.contains('open'));
+  const open = !!(state.activeNpc || document.getElementById('aiModal').classList.contains('open') || document.getElementById('ankiModal').classList.contains('open'));
+  document.body.classList.toggle('modal-open', document.getElementById('aiModal').classList.contains('open') || document.getElementById('ankiModal').classList.contains('open'));
+  return open;
 }
 
-// Pointer Lock state listener
+function enterFpsMode() {
+  sound.init();
+  if (isAnyModalOrChatOpen()) return;
+  if (!state.fpsLocked && canvas.requestPointerLock) {
+    canvas.requestPointerLock();
+  }
+}
+
+// Pointer Lock state listener (pure FPS!)
 document.addEventListener('pointerlockchange', () => {
   state.fpsLocked = (document.pointerLockElement === canvas);
   document.body.classList.toggle('fps-locked', state.fpsLocked);
-  if (!state.fpsLocked) { cam.lastPtrX = null; cam.lastPtrY = null; cam.edgeTurn = 0; }
+  if (!state.fpsLocked) {
+    state.hoveredTarget = null;
+    document.body.classList.remove('aim-hit');
+    document.getElementById('hoverTip').classList.remove('show');
+  }
   const btn = document.getElementById('btnMouseMode');
-  btn.textContent = state.fpsLocked ? '🎯 360°视角已锁定 (Esc)' : (cam.mouseFollow ? '👁️ 鼠标随动' : '⏸️ 视角暂停');
+  btn.textContent = state.fpsLocked ? '🎯 FPS中 (Esc)' : '🎮 FPS 视角';
 });
 
-// Zero-drag mouse-look: works BOTH in unlocked cursor-follow mode AND in 360° Pointer Lock FPS mode!
+// Pure FPS Mouse Look: rotates 360° ONLY when Pointer Lock is active; steady when cursor is free for UI!
 window.addEventListener('mousemove', e => {
-  if (isAnyModalOrChatOpen()) {
-    cam.lastPtrX = null; cam.lastPtrY = null; cam.edgeTurn = 0;
-    document.getElementById('hoverTip').classList.remove('show');
-    return;
-  }
+  if (isAnyModalOrChatOpen()) return;
 
   if (state.fpsLocked) {
-    // Pure raw 360° FPS mouse look!
+    // True 1:1 FPS raw mouse-delta look!
     cam.glideT = 1;
-    cam.yaw += (e.movementX || 0) * 0.0024;
-    cam.pitch = Math.max(-0.68, Math.min(0.68, cam.pitch - (e.movementY || 0) * 0.0020));
-    const hit = raycastAtScreen(window.innerWidth * 0.5, window.innerHeight * 0.5);
-    updateHoverTooltip(hit, window.innerWidth * 0.5, window.innerHeight * 0.5 - 16);
+    const dx = Math.max(-180, Math.min(180, e.movementX || 0));
+    const dy = Math.max(-180, Math.min(180, e.movementY || 0));
+    cam.yaw += dx * 0.0022;
+    cam.pitch = Math.max(-0.74, Math.min(0.74, cam.pitch - dy * 0.0020));
     return;
   }
 
-  // Unlocked Zero-Drag Mouse-Follow mode (only when hovering the 3D canvas!)
+  // When cursor is unlocked: camera stays 100% steady, just show clean hover preview on items/NPCs
   if (e.target !== canvas) {
-    cam.lastPtrX = null; cam.lastPtrY = null; cam.edgeTurn = 0;
-    document.getElementById('hoverTip').classList.remove('show');
+    updateHoverTooltip(null, 0, 0);
     return;
   }
-
-  if (cam.mouseFollow) {
-    if (cam.lastPtrX !== null) {
-      const dx = e.clientX - cam.lastPtrX, dy = e.clientY - cam.lastPtrY;
-      // Ignore huge teleport jumps (e.g. re-entering window)
-      if (Math.hypot(dx, dy) < 120) {
-        cam.glideT = 1;
-        cam.yaw += dx * 0.0026;
-        cam.pitch = Math.max(-0.62, Math.min(0.62, cam.pitch - dy * 0.0020));
-      }
-    }
-    cam.lastPtrX = e.clientX; cam.lastPtrY = e.clientY;
-    // Gentle continuous edge turning if cursor sits in outer 10% left/right strips!
-    const normX = e.clientX / Math.max(1, window.innerWidth);
-    if (normX < 0.10) cam.edgeTurn = -(0.10 - normX) / 0.10;
-    else if (normX > 0.90) cam.edgeTurn = (normX - 0.90) / 0.10;
-    else cam.edgeTurn = 0;
-  }
-
   const hit = raycastAtScreen(e.clientX, e.clientY);
   updateHoverTooltip(hit, e.clientX, e.clientY);
 });
 
-canvas.addEventListener('mouseleave', () => { cam.lastPtrX = null; cam.lastPtrY = null; cam.edgeTurn = 0; });
-
-canvas.addEventListener('click', e => {
+canvas.addEventListener('mousedown', e => {
+  if (e.button !== 0) return;
   sound.init();
   if (isAnyModalOrChatOpen()) return;
-  const hit = state.fpsLocked
-    ? raycastAtScreen(window.innerWidth * 0.5, window.innerHeight * 0.5)
-    : raycastAtScreen(e.clientX, e.clientY);
 
-  if (hit) {
-    if (hit.type === 'npc') openNpcChat(hit.obj);
-    else interactWithItem(hit.obj);
+  if (state.fpsLocked) {
+    // Already in FPS mode: left-click interacts with whatever center crosshair aims at!
+    const hit = raycastAtScreen(window.innerWidth * 0.5, window.innerHeight * 0.5);
+    if (hit) {
+      if (hit.type === 'npc') openNpcChat(hit.obj);
+      else interactWithItem(hit.obj);
+    }
     return;
   }
-  // Clicking empty street/sky engages buttery 360° Pointer Lock FPS look!
-  if (!state.fpsLocked && canvas.requestPointerLock) {
-    canvas.requestPointerLock();
-    showToast('🎯 已锁定 360° 沉浸视角：自由移动鼠标环顾 · 左键/E交互 · Esc 解锁');
-  }
+
+  // Not yet locked: clicking anywhere on the 3D scene enters true FPS Pointer Lock!
+  enterFpsMode();
 });
 
 canvas.addEventListener('wheel', e => {
@@ -2450,12 +2459,8 @@ document.querySelectorAll('#spotSeg button').forEach(b => b.addEventListener('cl
 }));
 
 document.getElementById('btnMouseMode').addEventListener('click', () => {
-  cam.mouseFollow = !cam.mouseFollow;
-  cam.edgeTurn = 0; cam.lastPtrX = null; cam.lastPtrY = null;
-  const btn = document.getElementById('btnMouseMode');
-  btn.classList.toggle('active', cam.mouseFollow);
-  btn.textContent = cam.mouseFollow ? '👁️ 鼠标随动' : '⏸️ 视角暂停';
-  showToast(cam.mouseFollow ? '已开启鼠标随动视角（移动鼠标直接转视角）' : '已暂停鼠标随动（点击街面仍可锁定 360° 视角）');
+  if (state.fpsLocked) { document.exitPointerLock?.(); }
+  else { enterFpsMode(); }
 });
 document.getElementById('btnAudio').addEventListener('click', () => {
   sound.init(); sound.setEnabled(!sound.enabled);
@@ -2583,14 +2588,13 @@ const uP = { vp:gl.getUniformLocation(partProg,'uViewProj'), dpr:gl.getUniformLo
 const idMat = mat4Id(), skyVAO = gl.createVertexArray();
 
 function updateMotion(dt) {
+  isAnyModalOrChatOpen();
   if (cam.glideT < 1 && cam.targetPos) {
     cam.glideT = Math.min(1, cam.glideT + dt * 1.2);
     const e = 1 - Math.pow(1 - cam.glideT, 3);
     for (let i=0;i<3;i++) cam.pos[i] = cam.startPos[i] + (cam.targetPos[i]-cam.startPos[i])*e;
     cam.yaw = cam.startYaw + (cam.targetYaw - cam.startYaw)*e;
     cam.pitch = cam.startPitch + (cam.targetPitch - cam.startPitch)*e;
-  } else if (!state.fpsLocked && cam.mouseFollow && Math.abs(cam.edgeTurn) > 0.01 && !isAnyModalOrChatOpen()) {
-    cam.yaw += cam.edgeTurn * 1.45 * dt;
   }
 
   const spd = 6.2 * dt, fx = Math.sin(cam.yaw), fz = -Math.cos(cam.yaw), rx = Math.cos(cam.yaw), rz = Math.sin(cam.yaw);
@@ -2774,6 +2778,12 @@ function loop(now) {
   gl.bufferSubData(gl.ARRAY_BUFFER, 0, pBuf.subarray(0, pCnt*8));
   gl.drawArrays(gl.POINTS, 0, pCnt);
   gl.disable(gl.BLEND); gl.depthMask(true);
+
+  // Live FPS center-crosshair raycast every frame while Pointer Lock is active!
+  if (state.fpsLocked && !isAnyModalOrChatOpen()) {
+    const hit = raycastAtScreen(window.innerWidth * 0.5, window.innerHeight * 0.5);
+    updateHoverTooltip(hit, window.innerWidth * 0.5, window.innerHeight * 0.5 - 22);
+  }
 
   updateNpcPins(window.innerWidth, window.innerHeight);
   drawMinimap();

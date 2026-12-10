@@ -149,7 +149,8 @@
   .seg button:hover { color: var(--text); }
   .seg button.active { background: rgba(255, 158, 194, 0.22); color: #ffe4ee; box-shadow: inset 0 0 0 1px rgba(255, 158, 194, 0.36); }
 
-  .prog-track { width: 70px; height: 6px; border-radius: 999px; background: rgba(255, 255, 255, 0.12); overflow: hidden; }
+  .prog-track { width: 54px; height: 6px; border-radius: 999px; background: rgba(255, 255, 255, 0.12); overflow: hidden; }
+  @media (max-width: 1380px) { .brand-sub { display: none; } }
   .prog-fill { height: 100%; width: 0%; border-radius: 999px; background: linear-gradient(90deg, #67e8f9, #ff9ec2, #f7b267); transition: width 0.5s ease; }
 
   /* Bottom-Left Minimap + Mouse-Look Controls */
@@ -525,7 +526,8 @@
       <span id="progLabel" style="color:#ffdbe9;font-weight:600;">0 / 12</span>
       <div class="prog-track"><div class="prog-fill" id="progFill"></div></div>
     </div>
-    <button class="pill-btn" id="btnAudio">🌧️ 雨音开</button>
+    <button class="pill-btn active" id="btnMusic" title="点击切换 City Pop / 喫茶Jazz / 桜Lo-Fi / 关音乐">🎷 City Pop</button>
+    <button class="pill-btn" id="btnAudio" title="开关全部雨声与音效">🌧️ 音效</button>
   </div>
 </div>
 
@@ -1145,43 +1147,334 @@ function createPixelSpriteTexture(gl, src) {
 }
 
 // ============================================================================
-// 3. PROCEDURAL WEB AUDIO ENGINE (Tokyo Rain, Jazz Vinyl, Foley, Japanese TTS)
+// 3. PROCEDURAL WEB AUDIO ENGINE (Rain + 6-Instrument City Pop / Chill Jazz!)
 // ============================================================================
+const MUSIC_TRACKS = [
+  {
+    id: 'citypop', label: '🎷 City Pop', title: '🌃 Midnight City Pop (94 BPM)',
+    bpm: 94, swing: 0.04, leadType: 'sax', guitar: true,
+    // Iconic 80s Tokyo City Pop Royal Road (FMaj9 -> E7 -> Am9 -> Gm9/C13)
+    chords: [
+      { bass: [53, 65, 53, 60], vo: [65, 69, 72, 76, 79], scale: [72, 74, 76, 79, 81, 84] },
+      { bass: [52, 64, 52, 59], vo: [64, 68, 71, 74, 79], scale: [71, 74, 76, 79, 83, 86] },
+      { bass: [57, 69, 57, 64], vo: [69, 72, 76, 79, 83], scale: [72, 74, 76, 79, 81, 84] },
+      { bass: [55, 62, 60, 67], vo: [67, 70, 74, 77, 81], scale: [74, 76, 79, 81, 84, 86] }
+    ]
+  },
+  {
+    id: 'jazz', label: '☕ 喫茶Jazz', title: '☕ Rainy Kissaten Jazz (78 BPM)',
+    bpm: 78, swing: 0.14, leadType: 'horn', guitar: false,
+    // Lush rainy café jazz (Ebmaj9 -> Cm9 -> Fm9 -> Bb13)
+    chords: [
+      { bass: [51, 55, 58, 55], vo: [63, 67, 70, 74, 77], scale: [70, 72, 74, 75, 79, 82] },
+      { bass: [48, 55, 51, 53], vo: [60, 63, 67, 70, 74], scale: [67, 70, 72, 74, 75, 79] },
+      { bass: [53, 56, 60, 58], vo: [65, 68, 72, 75, 79], scale: [72, 74, 75, 79, 80, 84] },
+      { bass: [58, 53, 55, 56], vo: [62, 68, 70, 72, 77], scale: [70, 72, 74, 77, 79, 82] }
+    ]
+  },
+  {
+    id: 'lofi', label: '🌸 桜Lo-Fi', title: '🌸 Sakura Lo-Fi Chill (84 BPM)',
+    bpm: 84, swing: 0.08, leadType: 'bell', guitar: true,
+    // Dreamy Nujabes / Lamp twilight (Cmaj9 -> Bm7 -> Am9 -> Gmaj9)
+    chords: [
+      { bass: [48, 55, 48, 52], vo: [60, 64, 67, 71, 74], scale: [71, 74, 76, 79, 81, 83] },
+      { bass: [47, 54, 47, 50], vo: [59, 62, 66, 69, 73], scale: [69, 71, 74, 76, 78, 81] },
+      { bass: [45, 52, 45, 48], vo: [57, 60, 64, 67, 71], scale: [67, 71, 72, 76, 79, 81] },
+      { bass: [43, 50, 47, 45], vo: [55, 59, 62, 66, 69], scale: [67, 69, 71, 74, 78, 79] }
+    ]
+  }
+];
+const midiHz = m => 440 * Math.pow(2, (m - 69) / 12);
+
 class SoundEngine {
   constructor() {
     this.ctx = null; this.enabled = true; this.started = false;
     this.master = null; this.rainGain = null; this.rainFilter = null;
-    this.vinylOn = false; this.vinylTimer = null; this.vinylStep = 0;
+    this.musicBus = null; this.musicDuck = null; this.delayIn = null; this.noiseBuf = null;
+    this.trackIdx = 0; // 0: City Pop, 1: Kissaten Jazz, 2: Sakura Lo-Fi, -1: Off
+    this.schedTimer = null; this.nextStepTime = 0; this.stepCount = 0; this.lastLeadNote = 76;
+    this.duckTimer = null;
   }
   init() {
     if (this.started) { if (this.ctx?.state === 'suspended') this.ctx.resume(); return; }
     const AC = window.AudioContext || window.webkitAudioContext;
     if (!AC) return;
     this.ctx = new AC();
+
+    // Master bus + gentle glue compressor (prevents clipping across 6 instruments!)
+    const comp = this.ctx.createDynamicsCompressor();
+    comp.threshold.value = -16; comp.knee.value = 18; comp.ratio.value = 3.5;
+    comp.attack.value = 0.008; comp.release.value = 0.18;
     this.master = this.ctx.createGain();
-    this.master.gain.value = this.enabled ? 0.85 : 0;
-    this.master.connect(this.ctx.destination);
-    const sr = this.ctx.sampleRate, len = sr * 3, buf = this.ctx.createBuffer(2, len, sr);
-    for (let ch=0; ch<2; ch++) {
-      const d = buf.getChannelData(ch); let b0=0,b1=0,b2=0;
-      for (let i=0;i<len;i++) {
-        const w = Math.random()*2-1;
-        b0 = 0.996*b0+w*0.045; b1 = 0.96*b1+w*0.08; b2 = 0.72*b2+w*0.14;
-        d[i] = (b0*0.55+b1*0.35+b2*0.25)*0.42;
+    this.master.gain.value = this.enabled ? 0.88 : 0;
+    comp.connect(this.master); this.master.connect(this.ctx.destination);
+
+    // Music bus with TTS auto-ducking & warm tape-delay send!
+    this.musicBus = this.ctx.createGain();
+    this.musicBus.gain.value = 0.72;
+    this.musicDuck = this.ctx.createGain();
+    this.musicDuck.gain.value = 1.0;
+    this.musicBus.connect(this.musicDuck);
+    this.musicDuck.connect(comp);
+
+    // Warm 80s tape echo send (lowpassed 0.31s feedback delay)
+    this.delayIn = this.ctx.createGain(); this.delayIn.gain.value = 0.26;
+    const del = this.ctx.createDelay(1.0); del.delayTime.value = 0.31;
+    const delLp = this.ctx.createBiquadFilter(); delLp.type = 'lowpass'; delLp.frequency.value = 2100;
+    const delFb = this.ctx.createGain(); delFb.gain.value = 0.36;
+    this.delayIn.connect(del); del.connect(delLp); delLp.connect(delFb); delFb.connect(del);
+    delLp.connect(this.musicDuck);
+
+    // Reusable white noise buffer for drums / brush snare / hats
+    const sr = this.ctx.sampleRate;
+    this.noiseBuf = this.ctx.createBuffer(1, sr * 2, sr);
+    const nd = this.noiseBuf.getChannelData(0);
+    for (let i = 0; i < nd.length; i++) nd[i] = Math.random() * 2 - 1;
+
+    // Rain ambience + faint warm vinyl crackle
+    const len = sr * 3, buf = this.ctx.createBuffer(2, len, sr);
+    for (let ch = 0; ch < 2; ch++) {
+      const d = buf.getChannelData(ch); let b0 = 0, b1 = 0, b2 = 0;
+      for (let i = 0; i < len; i++) {
+        const w = Math.random() * 2 - 1;
+        b0 = 0.996*b0 + w*0.045; b1 = 0.96*b1 + w*0.08; b2 = 0.72*b2 + w*0.14;
+        const crackle = Math.random() < 0.00025 ? (Math.random() - 0.5) * 0.45 : 0;
+        d[i] = (b0*0.55 + b1*0.35 + b2*0.25) * 0.36 + crackle;
       }
     }
     const src = this.ctx.createBufferSource(); src.buffer = buf; src.loop = true;
-    this.rainFilter = this.ctx.createBiquadFilter(); this.rainFilter.type = 'lowpass'; this.rainFilter.frequency.value = 1280;
-    this.rainGain = this.ctx.createGain(); this.rainGain.gain.value = 0.22;
-    src.connect(this.rainFilter); this.rainFilter.connect(this.rainGain); this.rainGain.connect(this.master);
-    src.start(); this.started = true;
+    this.rainFilter = this.ctx.createBiquadFilter(); this.rainFilter.type = 'lowpass'; this.rainFilter.frequency.value = 1220;
+    this.rainGain = this.ctx.createGain(); this.rainGain.gain.value = 0.20;
+    src.connect(this.rainFilter); this.rainFilter.connect(this.rainGain); this.rainGain.connect(comp);
+    src.start();
+    this.started = true;
+    if (this.trackIdx >= 0) this.startMusicLoop();
   }
-  setEnabled(f) { this.enabled = f; if (this.master && this.ctx) this.master.gain.setTargetAtTime(f ? 0.85 : 0, this.ctx.currentTime, 0.08); }
+
+  setEnabled(f) { this.enabled = f; if (this.master && this.ctx) this.master.gain.setTargetAtTime(f ? 0.88 : 0, this.ctx.currentTime, 0.08); }
   setAwakening(t) {
     if (!this.rainGain || !this.ctx) return;
-    this.rainGain.gain.setTargetAtTime(0.22*(1-t*0.72)+0.02, this.ctx.currentTime, 0.4);
-    this.rainFilter.frequency.setTargetAtTime(1320 - t*580, this.ctx.currentTime, 0.4);
+    this.rainGain.gain.setTargetAtTime(0.20*(1-t*0.70)+0.02, this.ctx.currentTime, 0.4);
+    this.rainFilter.frequency.setTargetAtTime(1260 - t*520, this.ctx.currentTime, 0.4);
   }
+  duckMusic(ms = 3200) {
+    if (!this.musicDuck || !this.ctx) return;
+    this.musicDuck.gain.setTargetAtTime(0.32, this.ctx.currentTime, 0.12);
+    clearTimeout(this.duckTimer);
+    this.duckTimer = setTimeout(() => {
+      if (this.musicDuck && this.ctx) this.musicDuck.gain.setTargetAtTime(1.0, this.ctx.currentTime, 0.45);
+    }, ms);
+  }
+
+  // --- 6 PROCEDURAL CITY POP / CHILL JAZZ INSTRUMENTS ---
+  playRhodes(t, notes, dur = 1.6, vol = 0.042) {
+    // Lush DX7 / Rhodes electric piano (warm body + gentle chorus detune + soft bell tine!)
+    notes.forEach((m, idx) => {
+      const nt = t + idx * 0.024; // gentle human jazz roll
+      const f = midiHz(m);
+      const lp = this.ctx.createBiquadFilter(); lp.type = 'lowpass';
+      lp.frequency.setValueAtTime(Math.min(2600, f * 5.2), nt);
+      lp.frequency.exponentialRampToValueAtTime(Math.max(420, f * 1.9), nt + dur);
+      const g = this.ctx.createGain();
+      g.gain.setValueAtTime(0.0001, nt);
+      g.gain.linearRampToValueAtTime(vol, nt + 0.014);
+      g.gain.exponentialRampToValueAtTime(vol * 0.45, nt + dur * 0.42);
+      g.gain.exponentialRampToValueAtTime(0.0001, nt + dur);
+      for (const det of [-5, 5]) {
+        const osc = this.ctx.createOscillator(); osc.type = 'triangle';
+        osc.frequency.setValueAtTime(f, nt); osc.detune.setValueAtTime(det, nt);
+        osc.connect(lp); osc.start(nt); osc.stop(nt + dur + 0.05);
+      }
+      // Subtle DX7 glass tine transient on upper notes
+      if (idx >= 2) {
+        const tine = this.ctx.createOscillator(), tg = this.ctx.createGain();
+        tine.type = 'sine'; tine.frequency.setValueAtTime(f * 3.0, nt);
+        tg.gain.setValueAtTime(vol * 0.28, nt); tg.gain.exponentialRampToValueAtTime(0.0001, nt + 0.14);
+        tine.connect(tg); tg.connect(this.musicBus); tine.start(nt); tine.stop(nt + 0.16);
+      }
+      lp.connect(g); g.connect(this.musicBus); g.connect(this.delayIn);
+    });
+  }
+
+  playBass(t, midi, dur = 0.36, slideFrom = null, vol = 0.14) {
+    // Silky funky electric jazz bass (warm sub + punchy mid pluck!)
+    const f = midiHz(midi);
+    const osc = this.ctx.createOscillator(), sub = this.ctx.createOscillator();
+    osc.type = 'triangle'; sub.type = 'sine';
+    if (slideFrom) {
+      osc.frequency.setValueAtTime(midiHz(slideFrom), t); osc.frequency.exponentialRampToValueAtTime(f, t + 0.06);
+      sub.frequency.setValueAtTime(midiHz(slideFrom), t); sub.frequency.exponentialRampToValueAtTime(f, t + 0.06);
+    } else {
+      osc.frequency.setValueAtTime(f, t); sub.frequency.setValueAtTime(f, t);
+    }
+    const lp = this.ctx.createBiquadFilter(); lp.type = 'lowpass'; lp.Q.value = 1.6;
+    lp.frequency.setValueAtTime(760, t); lp.frequency.exponentialRampToValueAtTime(210, t + Math.min(dur, 0.25));
+    const g = this.ctx.createGain();
+    g.gain.setValueAtTime(0.0001, t); g.gain.linearRampToValueAtTime(vol, t + 0.01);
+    g.gain.exponentialRampToValueAtTime(vol * 0.55, t + dur * 0.6); g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+    osc.connect(lp); sub.connect(lp); lp.connect(g); g.connect(this.musicBus);
+    osc.start(t); sub.start(t); osc.stop(t + dur + 0.04); sub.stop(t + dur + 0.04);
+  }
+
+  playGuitarChop(t, notes, vol = 0.032) {
+    // Crisp 80s City Pop clean funk guitar skank on high voicing!
+    notes.slice(-3).forEach((m, i) => {
+      const nt = t + i * 0.008;
+      const osc = this.ctx.createOscillator(), bp = this.ctx.createBiquadFilter(), g = this.ctx.createGain();
+      osc.type = 'sawtooth'; osc.frequency.setValueAtTime(midiHz(m + 12), nt);
+      bp.type = 'bandpass'; bp.frequency.setValueAtTime(1650, nt); bp.Q.value = 1.1;
+      g.gain.setValueAtTime(0.0001, nt); g.gain.linearRampToValueAtTime(vol, nt + 0.006);
+      g.gain.exponentialRampToValueAtTime(0.0001, nt + 0.11);
+      osc.connect(bp); bp.connect(g); g.connect(this.musicBus); g.connect(this.delayIn);
+      osc.start(nt); osc.stop(nt + 0.14);
+    });
+  }
+
+  playPad(t, notes, dur = 3.2, vol = 0.016) {
+    // Dreamy slow-swell analog Juno pad
+    const lp = this.ctx.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.setValueAtTime(880, t);
+    const g = this.ctx.createGain();
+    g.gain.setValueAtTime(0.0001, t); g.gain.linearRampToValueAtTime(vol, t + dur * 0.35);
+    g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+    lp.connect(g); g.connect(this.musicBus);
+    notes.slice(0, 3).forEach(m => {
+      const o = this.ctx.createOscillator(); o.type = 'sawtooth'; o.frequency.setValueAtTime(midiHz(m), t);
+      o.connect(lp); o.start(t); o.stop(t + dur + 0.05);
+    });
+  }
+
+  playLead(t, midi, dur = 0.48, kind = 'sax', vol = 0.048) {
+    // Expressive mellow alto sax / muted horn / dreamy lo-fi bell lead with vibrato & glide!
+    const f = midiHz(midi), fPrev = midiHz(this.lastLeadNote);
+    this.lastLeadNote = midi;
+    const osc = this.ctx.createOscillator(), flt = this.ctx.createBiquadFilter(), g = this.ctx.createGain();
+    if (kind === 'bell') {
+      osc.type = 'sine'; flt.type = 'lowpass'; flt.frequency.setValueAtTime(2400, t);
+      osc.frequency.setValueAtTime(f, t);
+      g.gain.setValueAtTime(0.0001, t); g.gain.linearRampToValueAtTime(vol * 1.1, t + 0.01);
+      g.gain.exponentialRampToValueAtTime(0.0001, t + dur * 1.35);
+    } else {
+      osc.type = kind === 'sax' ? 'sawtooth' : 'triangle';
+      osc.frequency.setValueAtTime(Math.abs(f - fPrev) < f * 0.4 ? fPrev : f, t);
+      osc.frequency.exponentialRampToValueAtTime(f, t + 0.055); // smooth jazzy glide!
+      // Subtle expressive vibrato LFO
+      const lfo = this.ctx.createOscillator(), lg = this.ctx.createGain();
+      lfo.frequency.value = 5.1; lg.gain.value = f * 0.007;
+      lfo.connect(lg); lg.connect(osc.frequency); lfo.start(t); lfo.stop(t + dur + 0.08);
+      flt.type = 'lowpass'; flt.Q.value = kind === 'sax' ? 2.2 : 1.4;
+      flt.frequency.setValueAtTime(kind === 'sax' ? 1450 : 1050, t);
+      flt.frequency.exponentialRampToValueAtTime(700, t + dur);
+      g.gain.setValueAtTime(0.0001, t); g.gain.linearRampToValueAtTime(vol, t + 0.05);
+      g.gain.setValueAtTime(vol * 0.85, t + dur * 0.7); g.gain.exponentialRampToValueAtTime(0.0001, t + dur + 0.06);
+    }
+    osc.connect(flt); flt.connect(g); g.connect(this.musicBus); g.connect(this.delayIn);
+    osc.start(t); osc.stop(t + dur + 0.12);
+  }
+
+  playDrum(t, kind, vol = 1.0) {
+    if (kind === 'kick') {
+      const o = this.ctx.createOscillator(), g = this.ctx.createGain();
+      o.type = 'sine'; o.frequency.setValueAtTime(128, t); o.frequency.exponentialRampToValueAtTime(42, t + 0.085);
+      g.gain.setValueAtTime(0.20 * vol, t); g.gain.exponentialRampToValueAtTime(0.0001, t + 0.22);
+      o.connect(g); g.connect(this.musicBus); o.start(t); o.stop(t + 0.25);
+    } else if (kind === 'rim' || kind === 'brush') {
+      // Soft wooden cross-stick rimshot + warm brushed snare noise
+      if (kind === 'rim') {
+        const o = this.ctx.createOscillator(), g = this.ctx.createGain();
+        o.type = 'triangle'; o.frequency.setValueAtTime(780, t); o.frequency.exponentialRampToValueAtTime(340, t + 0.03);
+        g.gain.setValueAtTime(0.085 * vol, t); g.gain.exponentialRampToValueAtTime(0.0001, t + 0.055);
+        o.connect(g); g.connect(this.musicBus); g.connect(this.delayIn); o.start(t); o.stop(t + 0.07);
+      }
+      const s = this.ctx.createBufferSource(); s.buffer = this.noiseBuf;
+      const bp = this.ctx.createBiquadFilter(); bp.type = 'bandpass'; bp.frequency.value = 1850; bp.Q.value = 0.9;
+      const g = this.ctx.createGain(); g.gain.setValueAtTime((kind==='brush'?0.055:0.038) * vol, t);
+      g.gain.exponentialRampToValueAtTime(0.0001, t + (kind==='brush'?0.16:0.09));
+      s.connect(bp); bp.connect(g); g.connect(this.musicBus); s.start(t); s.stop(t + 0.18);
+    } else if (kind === 'hat' || kind === 'openhat') {
+      const s = this.ctx.createBufferSource(); s.buffer = this.noiseBuf;
+      const hp = this.ctx.createBiquadFilter(); hp.type = 'highpass'; hp.frequency.value = 6800;
+      const g = this.ctx.createGain(); const d = kind === 'openhat' ? 0.24 : 0.042;
+      g.gain.setValueAtTime((kind==='openhat'?0.036:0.026) * vol, t);
+      g.gain.exponentialRampToValueAtTime(0.0001, t + d);
+      s.connect(hp); hp.connect(g); g.connect(this.musicBus); s.start(t); s.stop(t + d + 0.02);
+    }
+  }
+
+  scheduleStep(step, t) {
+    const tr = MUSIC_TRACKS[this.trackIdx]; if (!tr) return;
+    const stepDur = 60 / tr.bpm / 4; // 16th note duration
+    const s = step % 16;             // 0..15 within bar
+    const bar = Math.floor(step / 16);
+    const ch = tr.chords[bar % tr.chords.length];
+    const swT = (s % 2 === 1) ? t + stepDur * tr.swing : t;
+
+    // 1. Drums (Chill City Pop / Swing Jazz groove)
+    if (s === 0 || s === 10 || (tr.id === 'citypop' && s === 6 && bar % 2 === 1)) this.playDrum(swT, 'kick', s === 0 ? 1.0 : 0.78);
+    if (s === 4 || s === 12) this.playDrum(swT, tr.id === 'jazz' ? 'brush' : 'rim', 0.95);
+    if (s === 15 && Math.random() < 0.45) this.playDrum(swT, 'brush', 0.4); // tasty ghost brush
+    if (s % 2 === 0) this.playDrum(swT, (s === 14 && bar % 2 === 1) ? 'openhat' : 'hat', (s % 4 === 0) ? 0.95 : 0.55);
+    else if (tr.id === 'jazz' && (s === 3 || s === 11)) this.playDrum(swT, 'hat', 0.45); // swung jazz ride skip!
+
+    // 2. Rhodes Electric Piano + Dreamy Pad
+    if (s === 0) {
+      this.playRhodes(swT, ch.vo, stepDur * 10, 0.040);
+      this.playPad(swT, ch.vo, stepDur * 16, 0.015);
+    } else if (s === 6 && tr.id !== 'jazz') {
+      this.playRhodes(swT, ch.vo.slice(1), stepDur * 4, 0.026);
+    } else if (s === 10) {
+      this.playRhodes(swT, ch.vo, stepDur * 5.5, 0.030);
+    }
+
+    // 3. Funky City Pop / Walking Jazz Bass
+    if (s === 0) this.playBass(swT, ch.bass[0], stepDur * 3.2);
+    else if (s === 3 && tr.id === 'citypop') this.playBass(swT, ch.bass[1], stepDur * 1.4, null, 0.10); // bouncy 80s octave pop!
+    else if (s === 6) this.playBass(swT, ch.bass[2], stepDur * 2.4, ch.bass[0], 0.12);
+    else if (s === 10) this.playBass(swT, ch.bass[3], stepDur * 2.4, null, 0.12);
+    else if (s === 14 && bar % 2 === 1) this.playBass(swT, ch.bass[3] - 1, stepDur * 1.5, null, 0.09); // chromatic pickup
+
+    // 4. Sparkling Clean City Pop Funk Guitar Chops
+    if (tr.guitar && (s === 2 || s === 7 || s === 11 || (s === 14 && Math.random() < 0.5))) {
+      this.playGuitarChop(swT, ch.vo, s === 7 ? 0.024 : 0.030);
+    }
+
+    // 5. Tasteful Improvised Sax / Muted Horn / Lo-Fi Bell Melody (breathes naturally!)
+    if ((bar % 2 === 0 && (s === 2 || s === 5 || s === 8 || s === 13)) || (bar % 2 === 1 && (s === 0 || s === 6 || s === 10))) {
+      if (Math.random() < 0.62) {
+        const note = ch.scale[Math.floor(Math.random() * ch.scale.length)];
+        const dMul = (s === 8 || s === 10 || s === 13) ? 4.2 : 2.2;
+        this.playLead(swT, note, stepDur * dMul, tr.leadType, tr.leadType === 'bell' ? 0.036 : 0.044);
+      }
+    }
+  }
+
+  startMusicLoop() {
+    if (this.schedTimer || !this.ctx || this.trackIdx < 0) return;
+    this.nextStepTime = this.ctx.currentTime + 0.08;
+    this.schedTimer = setInterval(() => {
+      if (!this.ctx || this.trackIdx < 0) return;
+      const tr = MUSIC_TRACKS[this.trackIdx];
+      const stepDur = 60 / tr.bpm / 4;
+      while (this.nextStepTime < this.ctx.currentTime + 0.18) {
+        this.scheduleStep(this.stepCount++, this.nextStepTime);
+        this.nextStepTime += stepDur;
+      }
+    }, 55);
+  }
+
+  stopMusicLoop() {
+    if (this.schedTimer) { clearInterval(this.schedTimer); this.schedTimer = null; }
+  }
+
+  cycleTrack() {
+    const firstStart = !this.started;
+    this.init();
+    if (firstStart && this.trackIdx >= 0) return MUSIC_TRACKS[this.trackIdx];
+    this.trackIdx = (this.trackIdx + 2) % (MUSIC_TRACKS.length + 1) - 1; // 0 -> 1 -> 2 -> -1 -> 0
+    if (this.trackIdx >= 0) { this.startMusicLoop(); return MUSIC_TRACKS[this.trackIdx]; }
+    this.stopMusicLoop();
+    return null;
+  }
+
   tone(freq, dur=0.35, vol=0.1, type='sine', delay=0, slideTo=null) {
     if (!this.enabled) return; this.init(); if (!this.ctx) return;
     const now = this.ctx.currentTime + delay, osc = this.ctx.createOscillator(), g = this.ctx.createGain();
@@ -1198,23 +1491,15 @@ class SoundEngine {
     else if (k==='microwave') { this.tone(1046.5,0.45,0.1,'sine',0); this.tone(1046.5,0.55,0.09,'sine',0.28); }
     else if (k==='coffee') { this.tone(240,0.25,0.05,'triangle',0,180); this.tone(520,0.18,0.05,'sine',0.08); }
     else if (k==='paper') { this.tone(360,0.09,0.045,'triangle',0,480); }
-    else if (k==='music') { this.toggleVinyl(); }
+    else if (k==='music') { const tr = this.cycleTrack(); updateMusicBtn(tr); showToast(tr ? `💿 黑胶切换：${tr.title}` : '🔇 已暂停背景音乐'); }
     else { this.tone(587.3,0.16,0.06,'sine',0); }
   }
-  toggleVinyl() {
-    this.vinylOn = !this.vinylOn;
-    if (this.vinylTimer) { clearInterval(this.vinylTimer); this.vinylTimer = null; }
-    if (this.vinylOn) {
-      const chs = [[261.6,329.6,392,493.9],[220,261.6,329.6,392],[174.6,220,261.6,329.6],[196,246.9,293.7,349.2]];
-      const play = () => { if (!this.vinylOn) return; chs[this.vinylStep++%chs.length].forEach((f,i)=>this.tone(f,2.3,0.026,'sine',i*0.06)); };
-      play(); this.vinylTimer = setInterval(play, 2600);
-    }
-  }
   playMastered() { [523.25,659.25,783.99,1046.5].forEach((f,i)=>this.tone(f,0.65,0.085,'sine',i*0.07)); }
-  playStep() { if (this.started && this.enabled) this.tone(125+Math.random()*40, 0.055, 0.024, 'triangle', 0); }
+  playStep() { if (this.started && this.enabled) this.tone(125+Math.random()*40, 0.055, 0.022, 'triangle', 0); }
   speak(text, rate=0.95) {
     if (!text || !('speechSynthesis' in window)) return;
     const clean = stripForSpeech(text); if (!clean) return;
+    this.duckMusic(Math.max(2200, clean.length * 145));
     window.speechSynthesis.cancel();
     const u = new SpeechSynthesisUtterance(clean); u.lang = 'ja-JP'; u.rate = rate;
     const vs = window.speechSynthesis.getVoices();
@@ -2663,9 +2948,20 @@ document.getElementById('btnMouseMode').addEventListener('click', () => {
   if (state.fpsLocked) { document.exitPointerLock?.(); }
   else { enterFpsMode(); }
 });
+function updateMusicBtn(tr) {
+  const b = document.getElementById('btnMusic');
+  if (!b) return;
+  b.classList.toggle('active', !!tr);
+  b.textContent = tr ? tr.label : '🔇 音乐关';
+}
+document.getElementById('btnMusic').addEventListener('click', () => {
+  const tr = sound.cycleTrack();
+  updateMusicBtn(tr);
+  showToast(tr ? `💿 正在播放：${tr.title}` : '🔇 已暂停背景音乐');
+});
 document.getElementById('btnAudio').addEventListener('click', () => {
   sound.init(); sound.setEnabled(!sound.enabled);
-  document.getElementById('btnAudio').textContent = sound.enabled ? '🌧️ 雨音开' : '🔇 静音';
+  document.getElementById('btnAudio').textContent = sound.enabled ? '🌧️ 音效' : '🔇 静音';
 });
 document.getElementById('btnDropItem').addEventListener('click', () => { setHeldItem(null); showToast('已放回手中物品'); });
 document.getElementById('proxPrompt').addEventListener('click', () => {

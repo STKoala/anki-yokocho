@@ -65,8 +65,11 @@ class LociHandler(http.server.SimpleHTTPRequestHandler):
         api_key = (req_data.get("apiKey") or os.environ.get("DEEPSEEK_API_KEY") or "").strip()
         model = (req_data.get("model") or "deepseek-chat").strip()
         messages = req_data.get("messages") or []
-        temperature = req_data.get("temperature", 0.75)
+        temperature = req_data.get("temperature", 0.72)
         use_json_mode = req_data.get("jsonMode", True)
+        disable_thinking = req_data.get("disableThinking", True)
+        max_tokens = int(req_data.get("maxTokens", 240))
+        want_stream = bool(req_data.get("stream", False))
 
         if not api_key and "localhost" not in api_url and "127.0.0.1" not in api_url:
             self._send_json(401, {"error": "Missing API Key. Please configure your DeepSeek API Key."})
@@ -76,30 +79,54 @@ class LociHandler(http.server.SimpleHTTPRequestHandler):
             "model": model,
             "messages": messages,
             "temperature": temperature,
-            "max_tokens": 520,
+            "max_tokens": max_tokens,
+            "stream": want_stream,
         }
         if use_json_mode and "reasoner" not in model.lower():
             upstream_body["response_format"] = {"type": "json_object"}
+        if disable_thinking and "reasoner" not in model.lower() and "deepseek" in (api_url + " " + model).lower():
+            upstream_body["thinking"] = {"type": "disabled"}
 
         headers = {
             "Content-Type": "application/json",
-            "Accept": "application/json",
+            "Accept": "text/event-stream" if want_stream else "application/json",
         }
         if api_key:
             headers["Authorization"] = f"Bearer {api_key}"
 
-        req = urllib.request.Request(
-            api_url,
-            data=json.dumps(upstream_body, ensure_ascii=False).encode("utf-8"),
-            headers=headers,
-            method="POST",
-        )
+        def open_upstream(body_dict):
+            r = urllib.request.Request(
+                api_url,
+                data=json.dumps(body_dict, ensure_ascii=False).encode("utf-8"),
+                headers=headers,
+                method="POST",
+            )
+            return urllib.request.urlopen(r, timeout=35)
 
         try:
-            with urllib.request.urlopen(req, timeout=35) as resp:
-                resp_text = resp.read().decode("utf-8", errors="replace")
-                data = json.loads(resp_text)
-                self._send_json(200, data)
+            try:
+                resp = open_upstream(upstream_body)
+            except urllib.error.HTTPError as e:
+                if e.code == 400 and "thinking" in upstream_body:
+                    fallback_body = dict(upstream_body)
+                    fallback_body.pop("thinking", None)
+                    resp = open_upstream(fallback_body)
+                else:
+                    raise
+
+            with resp:
+                if want_stream:
+                    self.send_response(200)
+                    self.send_header("Content-Type", "text/event-stream; charset=utf-8")
+                    self.send_header("Cache-Control", "no-cache")
+                    self.send_header("X-Accel-Buffering", "no")
+                    self.end_headers()
+                    for line in resp:
+                        self.wfile.write(line)
+                        self.wfile.flush()
+                else:
+                    data = json.loads(resp.read().decode("utf-8", errors="replace"))
+                    self._send_json(200, data)
         except urllib.error.HTTPError as e:
             err_body = e.read().decode("utf-8", errors="replace")
             try:

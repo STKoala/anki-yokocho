@@ -1,8 +1,8 @@
 # 東京・灯火横丁 (Anki Yokocho)
 
-> **一个零外部框架、总核心仅 ~67 KB (gzip) 的纯 WebGL2 3D 东京雨夜日语生活沙盒 × DeepSeek 流式 AI NPC × 10 乐器调式编曲引擎 × AnkiConnect 实时联动。**
+> **一个零外部框架、总核心仅 ~72 KB (gzip) 的纯 WebGL2 3D 东京雨夜日语生活沙盒 × DeepSeek 流式 AI NPC × 16 乐器非均匀调式编曲引擎 × AnkiConnect 实时联动。**
 >
-> *A zero-framework WebGL2 3D rainy Tokyo backstreet for immersive Japanese learning — featuring 7 DeepSeek-powered AI NPCs (including an HD-2D pixel-art heroine), 30 interactive everyday items, a 4-track 16-bar procedural modal City Pop / Jazz synth engine, inline phrasing coaching, and real-time AnkiConnect SRS sync.*
+> *A zero-framework WebGL2 3D rainy Tokyo backstreet for immersive Japanese learning — featuring 7 DeepSeek-powered AI NPCs (including an HD-2D pixel-art heroine), 30 interactive everyday items, a 4-track 16-instrument procedural modal City Pop / Jazz synth engine with asymmetrical harmonic rhythms & dynamic bursts, inline phrasing coaching, and real-time AnkiConnect SRS sync.*
 
 ![東京・灯火横丁 Preview](docs/preview.png)
 ![二次元看板娘 花音](docs/preview-kanon.png)
@@ -10,9 +10,9 @@
 ## ✨ 核心特性 (Highlights)
 
 - **极致轻量的纯程序化 3D 世界（零 3D 模型 / 零外部音频 / 零第三方 JS 库）**
-  - 全部前端逻辑、着色器与合成器集成在单个 [index.html](index.html)（gzip 仅 **~65 KB**）+ 1 张 `1.82 KB` 4 帧手绘像素图 [assets/kanon-pixel.png](assets/kanon-pixel.png)，未引入 Three.js 或任何外部框架。
+  - 全部前端逻辑、着色器与合成器集成在单个 [index.html](index.html)（gzip 仅 **~70 KB**）+ 1 张 `1.82 KB` 4 帧手绘像素图 [assets/kanon-pixel.png](assets/kanon-pixel.png)，未引入 Three.js 或任何外部框架。
   - 运行时通过 HTML5 Canvas 动态绘制 `1024×1024` 高清日文招牌图集：竖排发光招牌（`灯火ラーメン`、`純喫茶 琥珀`、`たこ焼き`）、蓝染 `麺` 暖帘、`24H あかりマート` 便利店门头、`あったか〜い / つめた〜い` 自贩机、LED 车站 `発車標`、`雨夜駅` 站牌、木牌菜单 `品書き` 与湿润斑马线。
-  - 纯 GLSL ES 3.00 渲染雨滴涟漪倒影、多光源街灯、电线杆与弧形悬垂电线、斜落动画雨丝、摇曳赤提灯与飘落樱瓣；纯 Web Audio API 实时编曲合成 **4 条 × 16 小节（32 小节 4 段落演进）× 10 乐器** 东京雨夜配乐（`🎷 Modal City Pop` / `☕ 喫茶Jazz` / `🌸 桜Lo-Fi` / `🌊 海风Fusion`）：包含暖音 Fender Rhodes、指弹/Slap/Walking Bass（带半音趋近音）、轻爵士鼓组+桶鼓过门、Clean Funk 吉他切音、尼龙竖琴分解、Juno 合成铜管、高音萨克斯/弱音号/爵士长笛/颤音琴轮奏、模拟 Pad、双通道磁带回声与日语朗读自动闪避；其中默认轨以 `Fm11 → Em11 → Ebm11 → Dbmaj9#11` 非功能平行下行开篇，经共同音调式枢轴（`Em11 → Dm11 → G13sus4`）平滑转入松弛的 `Cmaj9 → Fmaj9#11` 大七/Lydian 段落，并以平行小调互换（`Abmaj9 → Bb13sus4`）丝滑回流，左下角实时同步显示当前和弦与调式标签。
+  - 纯 GLSL ES 3.00 渲染雨滴涟漪倒影、多光源街灯、电线杆与弧形悬垂电线、斜落动画雨丝、摇曳赤提灯与飘落樱瓣；纯 Web Audio API 实时编曲合成 **4 条 × 256 步非均匀和弦节奏 × 16 乐器 + 动态爆发引擎**（`🎷 Modal City Pop` / `☕ 喫茶Jazz` / `🌸 桜Lo-Fi` / `🌊 海风Fusion`）：开放爵士排列立体声 Fender Rhodes、Slap/指弹电贝斯、全鼓组+拉丁康加/沙锤/响指/爵士叮叮镲、Clean Funk 吉他（含闷音切音）、宽声场弦乐组、铜管齐奏、尼龙竖琴（含左右扫频滑音瀑布）、马林巴/卡林巴对位旋律、颤音琴、爵士长笛、高音萨克斯、弱音号、Moog 模拟滑音合成器、钢片琴星光与反向噪声推起，配合 BPM 同步立体声 Ping-Pong 延迟与左下角实时和声/爆发标签。
 - **把背卡片变成真实的东京生活体验（30 种可交互物品 + 7 位不同语域 AI NPC）**
   - **🌸 花音（かのん · 桜坂高校看板娘 · HD-2D 像素精灵 + 动漫口语）**：仅 **1.82 KB** 的 4 帧纯手绘像素精灵图（`NEAREST` 锐利像素 + 3D 街灯受光与脚底阴影，像《八方旅人》一样立在 3D 雨夜街景中），自带呼吸、微风摆尾、定时眨眼；对话窗口复用同一张图同步切换 `^ ^` 开心笑眼 + 爱心星光！送她蜜瓜汽水、昭和硬布丁或章鱼烧会触发专属反应。
   - **🏪 美咲**（24H 便利店店员 · 敬语）：从开放冷柜拿起三文鱼饭团或炸鸡便当 → 放进微波炉加热 → 拿去收银台结账；门口自贩机投币可得热玉米浓汤。

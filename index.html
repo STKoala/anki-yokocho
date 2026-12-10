@@ -114,22 +114,22 @@
   }
   .hud-group { display: flex; align-items: center; gap: 7px; pointer-events: auto; }
   .glass-pill {
-    display: inline-flex; align-items: center; gap: 8px;
-    padding: 6px 12px; border-radius: 999px;
+    display: inline-flex; align-items: center; gap: 7px;
+    padding: 5px 10px; border-radius: 999px;
     background: var(--glass); border: 1px solid var(--border);
     backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px);
-    box-shadow: 0 8px 26px rgba(0, 0, 0, 0.38); font-size: 12.5px;
+    box-shadow: 0 8px 26px rgba(0, 0, 0, 0.38); font-size: 12px;
   }
-  .brand-title { font-weight: 700; color: #ffd9c2; letter-spacing: 0.5px; }
-  .brand-sub { font-size: 10.5px; color: var(--muted); }
+  .brand-title { font-weight: 700; color: #ffd9c2; letter-spacing: 0.4px; }
+  .brand-sub { font-size: 10px; color: var(--muted); }
   .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--amber); box-shadow: 0 0 8px var(--amber); }
   .dot.ok { background: var(--emerald); box-shadow: 0 0 10px var(--emerald); }
 
   button.pill-btn {
     appearance: none; border: 1px solid var(--border);
     background: var(--glass); color: var(--text);
-    padding: 6px 11px; border-radius: 999px; font-size: 12px; font-weight: 500;
-    cursor: pointer; display: inline-flex; align-items: center; gap: 6px;
+    padding: 5px 10px; border-radius: 999px; font-size: 11.5px; font-weight: 500;
+    cursor: pointer; display: inline-flex; align-items: center; gap: 5px;
     backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px);
     transition: all 0.16s ease;
   }
@@ -143,7 +143,7 @@
   }
   .seg button {
     border: none; background: transparent; color: var(--muted);
-    padding: 4px 10px; border-radius: 999px; font-size: 12px; font-weight: 500;
+    padding: 4px 8px; border-radius: 999px; font-size: 11.5px; font-weight: 500;
     cursor: pointer; transition: all 0.15s;
   }
   .seg button:hover { color: var(--text); }
@@ -252,6 +252,46 @@
     border-bottom: 1px solid rgba(255, 255, 255, 0.08);
     background: linear-gradient(180deg, rgba(255, 158, 194, 0.11), transparent);
   }
+  /* Live2D-style Visual Novel Anime Portrait Stage for Kanon */
+  #animeStage {
+    display: none; position: relative; height: 158px; flex-shrink: 0; overflow: hidden;
+    border-bottom: 1px solid rgba(255, 168, 198, 0.24);
+    background: radial-gradient(circle at 36% 32%, rgba(255, 148, 196, 0.26), rgba(34, 24, 58, 0.72) 55%, rgba(10, 13, 24, 0.95));
+  }
+  #animeStage.show { display: flex; align-items: flex-end; justify-content: space-between; padding: 0 14px; }
+  .anime-svg-wrap {
+    width: 174px; height: 156px; flex-shrink: 0; position: relative;
+    animation: animeBreathe 3.6s ease-in-out infinite;
+    transform-origin: bottom center;
+  }
+  @keyframes animeBreathe {
+    0%,100% { transform: translateY(0px) scaleY(1); }
+    50% { transform: translateY(-2.5px) scaleY(1.012); }
+  }
+  .anime-svg-wrap .twintail-l { transform-origin: 48px 66px; animation: swayL 3.2s ease-in-out infinite; }
+  .anime-svg-wrap .twintail-r { transform-origin: 132px 66px; animation: swayR 3.2s ease-in-out infinite; }
+  .anime-svg-wrap .ahoge { transform-origin: 90px 26px; animation: swayL 2.4s ease-in-out infinite; }
+  @keyframes swayL { 0%,100% { transform: rotate(-2.5deg); } 50% { transform: rotate(3deg); } }
+  @keyframes swayR { 0%,100% { transform: rotate(2.5deg); } 50% { transform: rotate(-3deg); } }
+  .anime-svg-wrap .eye-open { transition: opacity 0.08s; }
+  .anime-svg-wrap.blink .eye-open, .anime-svg-wrap.happy .eye-open { opacity: 0; }
+  .anime-svg-wrap .eye-closed { opacity: 0; transition: opacity 0.08s; }
+  .anime-svg-wrap.blink .eye-closed { opacity: 1; }
+  .anime-svg-wrap .eye-happy { opacity: 0; transition: opacity 0.14s; }
+  .anime-svg-wrap.happy .eye-happy { opacity: 1; }
+  .anime-svg-wrap .blush-extra { opacity: 0.45; transition: opacity 0.25s; }
+  .anime-svg-wrap.happy .blush-extra, .anime-svg-wrap.blush .blush-extra { opacity: 1; }
+  .anime-svg-wrap .sparkles { opacity: 0; transition: opacity 0.25s; }
+  .anime-svg-wrap.happy .sparkles { opacity: 1; }
+  .anime-stage-info {
+    flex: 1; align-self: center; display: flex; flex-direction: column; gap: 6px; padding-left: 8px;
+  }
+  .anime-mood-pill {
+    width: fit-content; font-size: 11px; font-weight: 600; padding: 3px 9px; border-radius: 999px;
+    background: rgba(255, 158, 194, 0.2); border: 1px solid rgba(255, 158, 194, 0.42); color: #ffe0ee;
+  }
+  .anime-bio { font-size: 11.5px; color: #cad5ea; line-height: 1.55; }
+  .anime-like { font-size: 11px; color: #ffbfd9; }
   .npc-id { display: flex; align-items: center; gap: 9px; min-width: 0; }
   .npc-ava {
     width: 34px; height: 34px; border-radius: 12px; display: flex; align-items: center; justify-content: center;
@@ -480,7 +520,8 @@
 
   <div class="hud-group">
     <div class="seg" id="spotSeg">
-      <button data-spot="bridge" class="active">🌉 商店街全景</button>
+      <button data-spot="bridge" class="active">🌉 商店街</button>
+      <button data-spot="kanon">🌸 花音</button>
       <button data-spot="konbini">🏪 便利店·拉面</button>
       <button data-spot="kissaten">☕ 纯喫茶·屋台</button>
       <button data-spot="shrine">⛩️ 神社·车站</button>
@@ -547,6 +588,128 @@
       <button class="icon-btn active" id="btnAutoSpeak" title="自动朗读日语回复">🔊</button>
       <button class="icon-btn" id="btnRefreshWords" title="换一批 Anki 目标词">🎲</button>
       <button class="icon-btn" id="btnCloseChat" title="结束对话继续逛街 (Esc)">✕</button>
+    </div>
+  </div>
+
+  <!-- Visual Novel Live Portrait Stage (shown for Kanon!) -->
+  <div id="animeStage">
+    <div class="anime-svg-wrap" id="kanonPortrait">
+      <svg viewBox="0 0 180 165" width="174" height="156" xmlns="http://www.w3.org/2000/svg">
+        <defs>
+          <linearGradient id="kHair" x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0%" stop-color="#ffc5dc"/>
+            <stop offset="55%" stop-color="#f796be"/>
+            <stop offset="100%" stop-color="#c96b98"/>
+          </linearGradient>
+          <linearGradient id="kHairDark" x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0%" stop-color="#d875a2"/>
+            <stop offset="100%" stop-color="#8b426d"/>
+          </linearGradient>
+          <linearGradient id="kEye" x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0%" stop-color="#3a1c5c"/>
+            <stop offset="55%" stop-color="#7c3aed"/>
+            <stop offset="100%" stop-color="#f472b6"/>
+          </linearGradient>
+          <linearGradient id="kSkin" x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0%" stop-color="#fff1e8"/>
+            <stop offset="100%" stop-color="#fcdbc9"/>
+          </linearGradient>
+          <linearGradient id="kUniform" x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0%" stop-color="#223055"/>
+            <stop offset="100%" stop-color="#141d38"/>
+          </linearGradient>
+        </defs>
+        <!-- Flowing Back Twintails -->
+        <g class="twintail-l">
+          <path d="M52,66 C26,74 16,112 22,158 C34,152 44,132 48,108 C50,92 54,78 56,68 Z" fill="url(#kHairDark)"/>
+          <path d="M50,66 C30,78 24,116 30,152 C40,140 46,116 52,88 Z" fill="url(#kHair)"/>
+        </g>
+        <g class="twintail-r">
+          <path d="M128,66 C154,74 164,112 158,158 C146,152 136,132 132,108 C130,92 126,78 124,68 Z" fill="url(#kHairDark)"/>
+          <path d="M130,66 C150,78 156,116 150,152 C140,140 134,116 128,88 Z" fill="url(#kHair)"/>
+        </g>
+        <!-- Back Hair Volume -->
+        <ellipse cx="90" cy="68" rx="42" ry="44" fill="url(#kHairDark)"/>
+        <!-- Sailor Uniform Shoulders & Blouse -->
+        <path d="M46,165 C48,136 62,126 90,126 C118,126 132,136 134,165 Z" fill="#f8fafc"/>
+        <!-- Navy Sailor Collar with White Stripes -->
+        <path d="M54,132 L72,126 L90,150 L108,126 L126,132 L120,154 L90,158 L60,154 Z" fill="url(#kUniform)"/>
+        <path d="M58,136 L63,150 L90,154 L117,150 L122,136" fill="none" stroke="#f1f5f9" stroke-width="2" opacity="0.88"/>
+        <!-- Crimson Neckerchief Bow -->
+        <path d="M90,145 L77,156 L86,162 L90,151 L94,162 L103,156 Z" fill="#e11d48"/>
+        <circle cx="90" cy="147" r="4.5" fill="#fb7185"/>
+        <!-- Neck & Soft Chin Shadow -->
+        <rect x="83" y="114" width="14" height="18" rx="6" fill="url(#kSkin)"/>
+        <ellipse cx="90" cy="119" rx="7" ry="4" fill="#e8b8a4" opacity="0.55"/>
+        <!-- Anime Face Contour -->
+        <path d="M56,74 C56,48 70,38 90,38 C110,38 124,48 124,74 C124,98 109,117 90,119 C71,117 56,98 56,74 Z" fill="url(#kSkin)"/>
+        <!-- Rosy Anime Blush -->
+        <g class="blush-extra">
+          <ellipse cx="67" cy="94" rx="8.5" ry="4.5" fill="#ff7aa8" opacity="0.45"/>
+          <ellipse cx="113" cy="94" rx="8.5" ry="4.5" fill="#ff7aa8" opacity="0.45"/>
+          <path d="M64,94 L66,91 M68,95 L70,92 M110,95 L112,92 M114,94 L116,91" stroke="#f43f5e" stroke-width="1.1" opacity="0.55" stroke-linecap="round"/>
+        </g>
+        <!-- Sparkling Open Anime Eyes -->
+        <g class="eye-open">
+          <!-- Left Eye -->
+          <ellipse cx="73" cy="82" rx="9" ry="10.5" fill="#fff"/>
+          <ellipse cx="73.5" cy="83" rx="6.6" ry="8.5" fill="url(#kEye)"/>
+          <ellipse cx="73.5" cy="83.5" rx="3.2" ry="4.2" fill="#1e1038"/>
+          <ellipse cx="73.5" cy="88" rx="4.2" ry="2.2" fill="#f9a8d4" opacity="0.72"/>
+          <circle cx="70.5" cy="78.5" r="2.6" fill="#fff"/>
+          <circle cx="76.8" cy="86.5" r="1.2" fill="#fff"/>
+          <path d="M63,77 C67,71 78,71 83,77" fill="none" stroke="#2d1936" stroke-width="3.2" stroke-linecap="round"/>
+          <!-- Right Eye -->
+          <ellipse cx="107" cy="82" rx="9" ry="10.5" fill="#fff"/>
+          <ellipse cx="106.5" cy="83" rx="6.6" ry="8.5" fill="url(#kEye)"/>
+          <ellipse cx="106.5" cy="83.5" rx="3.2" ry="4.2" fill="#1e1038"/>
+          <ellipse cx="106.5" cy="88" rx="4.2" ry="2.2" fill="#f9a8d4" opacity="0.72"/>
+          <circle cx="103.5" cy="78.5" r="2.6" fill="#fff"/>
+          <circle cx="109.8" cy="86.5" r="1.2" fill="#fff"/>
+          <path d="M97,77 C102,71 113,71 117,77" fill="none" stroke="#2d1936" stroke-width="3.2" stroke-linecap="round"/>
+        </g>
+        <!-- Blinking Eyes -->
+        <g class="eye-closed">
+          <path d="M64,84 Q73,88 82,84" fill="none" stroke="#2d1936" stroke-width="2.6" stroke-linecap="round"/>
+          <path d="M98,84 Q107,88 116,84" fill="none" stroke="#2d1936" stroke-width="2.6" stroke-linecap="round"/>
+        </g>
+        <!-- Happy Curved Smile Eyes (^ ^) -->
+        <g class="eye-happy">
+          <path d="M64,84 Q73,74 82,84" fill="none" stroke="#2d1936" stroke-width="3" stroke-linecap="round"/>
+          <path d="M98,84 Q107,74 116,84" fill="none" stroke="#2d1936" stroke-width="3" stroke-linecap="round"/>
+        </g>
+        <!-- Delicate Eyebrows, Tiny Nose & Cute Smile -->
+        <path d="M65,67 Q73,64 81,67" fill="none" stroke="#8b426d" stroke-width="1.6" stroke-linecap="round"/>
+        <path d="M99,67 Q107,64 115,67" fill="none" stroke="#8b426d" stroke-width="1.6" stroke-linecap="round"/>
+        <path d="M89.5,93 L90.5,95" stroke="#d9a08c" stroke-width="1.3" stroke-linecap="round"/>
+        <path id="kanonMouth" d="M84,104 Q90,109 96,104" fill="none" stroke="#be4b6a" stroke-width="2" stroke-linecap="round"/>
+        <!-- Front Sakura Hair Bangs & Halo Highlight -->
+        <path d="M49,76 C48,40 66,24 90,24 C114,24 132,40 131,76 C127,62 122,52 117,48 L113,70 C108,58 103,48 99,45 L93,72 C88,58 84,48 80,46 L73,70 C68,57 64,50 61,48 C56,56 52,65 49,76 Z" fill="url(#kHair)"/>
+        <!-- Side Framing Hair Locks -->
+        <path d="M51,64 C49,88 51,112 58,128 C61,114 60,92 58,72 Z" fill="url(#kHair)"/>
+        <path d="M129,64 C131,88 129,112 122,128 C119,114 120,92 122,72 Z" fill="url(#kHair)"/>
+        <!-- Anime Hair Shine Halo -->
+        <path d="M66,46 Q78,41 88,45 M96,45 Q106,41 115,47" fill="none" stroke="#fff0f7" stroke-width="3.2" stroke-linecap="round" opacity="0.72"/>
+        <!-- Cute Ahoge -->
+        <path class="ahoge" d="M90,25 C84,11 98,7 104,17 C97,15 93,19 91,25 Z" fill="url(#kHair)"/>
+        <!-- Twin Crimson Hair Ribbons -->
+        <g fill="#e11d48">
+          <path d="M50,65 L37,56 L40,70 Z M50,65 L42,76 L54,74 Z"/>
+          <circle cx="50" cy="66" r="4" fill="#fb7185"/>
+          <path d="M130,65 L143,56 L140,70 Z M130,65 L138,76 L126,74 Z"/>
+          <circle cx="130" cy="66" r="4" fill="#fb7185"/>
+        </g>
+        <!-- Joy Sparkles -->
+        <g class="sparkles" fill="#fde047">
+          <path d="M32,42 L34,35 L36,42 L43,44 L36,46 L34,53 L32,46 L25,44 Z"/>
+          <path d="M148,38 L149.5,33 L151,38 L156,39.5 L151,41 L149.5,46 L148,41 L143,39.5 Z"/>
+        </g>
+      </svg>
+    </div>
+    <div class="anime-stage-info">
+      <div class="anime-mood-pill" id="kanonMood">🌸 开心期待中 · 女子高生口調</div>
+      <div class="anime-bio">桜坂高校2年の看板娘。雨夜の灯火横丁をお散歩中！</div>
+      <div class="anime-like">💝 最喜欢收到：🍈 蜜瓜汽水 · 🍮 昭和硬布丁 · 🐙 章鱼烧</div>
     </div>
   </div>
 
@@ -686,6 +849,18 @@
 // 1. PURE TOKYO YOKOCHO DATA: 6 JAPANESE AI NPCs + 30 INTERACTIVE ITEMS + 30 WORDS
 // ============================================================================
 const NPCS = [
+  {
+    id: 'kanon', name: '花音（かのん）', role: '桜坂高校・灯火横丁の看板娘 · アニメ口調', icon: '🌸',
+    isAnimeGirl: true,
+    pos: [-4.5, 0.16, 3.2], faceYaw: 2.95, umbrella: [0.98, 0.56, 0.74],
+    camPos: [-4.2, 1.82, 0.0], lookAt: [-5.3, 1.32, 3.2],
+    coat: [0.96, 0.97, 1.0], apron: [0.14, 0.20, 0.38], hair: [0.98, 0.64, 0.78],
+    persona: '花音 (Kanon) is an adorable, cheerful anime high-school girl (桜坂高校2年) wearing a navy sailor uniform with a crimson ribbon and sakura-pink twintails, standing by the glowing vermilion bridge under a pink translucent umbrella. She loves rainy Tokyo nights, melon cream soda, firm Showa pudding, takoyaki, and petting Kuro the black cat. She speaks bright, cute, natural anime-style Japanese (親しみやすい丁寧・タメ口ミックス: 「〜だよ！」「えへへ」「〜なんだ〜」「すごく嬉しい！」). If the player brings her melon soda, pudding, takoyaki, corn soup, or a sakura postcard, she gets thrilled!',
+    greeting: 'あ、こんばんは！雨[あめ]の灯火横丁[ともしびよこちょう]で会[あ]えるなんて偶然[ぐうぜん]だね！えへへ、一緒[いっしょ]に商店街[しょうてんがい]をお散歩[さんぽ]しながら日本語[にほんご]でお話[はなし]しよっ？',
+    greetingCn: '啊，晚上好！在雨夜的灯火横丁遇见你真巧呀！嘿嘿，要不要一边逛商店街一边用日语聊天呀？',
+    sparks: ['せっかく雨夜に会えたし、少しお話ししよう！', '純喫茶のメロンソーダ、おすすめだよ！', 'この路地、すごく懐かしい雰囲気だよね。'],
+    keywords: ['せっかく', '懐かしい', 'おすすめ', 'ほっと', '焼きたて', '気まぐれ', '猫舌', '願い事', '恋しい', 'ぺこぺこ']
+  },
   {
     id: 'ren', name: '蓮（れん）', role: '純喫茶 琥珀 マスター · 丁寧語', icon: '☕',
     pos: [-15.2, 0.16, -6.8], faceYaw: 0.15,
@@ -837,10 +1012,10 @@ const DEMO_CARDS = [
 ];
 
 const DAILY_MISSIONS = [
+  { id:'m_kanon', icon:'🌸', text:'去朱红桥头找二次元看板娘「花音」聊天（带杯蜜瓜汽水更好！）', done:false, goto:[-4.2, 1.82, 0.0], look:[-4.5, 1.35, 3.2] },
   { id:'m_bento', icon:'🍱', text:'去便利店拿炸鸡便当加热，并和美咲结账', done:false, goto:[12.6, 2.05, -2.0], look:[15.6, 1.55, -6.5] },
   { id:'m_vending', icon:'🥤', text:'在深夜自贩机投币买一罐热玉米浓汤', done:false, goto:[17.2, 2.0, -2.0], look:[19.0, 1.55, -5.9] },
   { id:'m_kissaten', icon:'🍮', text:'在昭和純喫茶「琥珀」点咖啡和硬布丁', done:false, goto:[-12.5, 2.05, -2.0], look:[-15.2, 1.55, -6.6] },
-  { id:'m_station', icon:'🎫', text:'去雨夜站售票机买票并向健太问末班车', done:false, goto:[13.0, 2.05, 1.8], look:[16.2, 1.6, 6.2] },
   { id:'m_cat', icon:'🐈‍⬛', text:'去樱花小社摇祈愿铃、摸黑猫并和ユキ聊天', done:false, goto:[-7.0, 2.05, 1.8], look:[-10.2, 1.6, 6.2] }
 ];
 
@@ -1058,6 +1233,59 @@ function createJapaneseAtlasTexture(gl) {
     g.fillStyle = '#1a0a06'; g.textAlign = 'center'; g.textBaseline = 'middle';
     g.font = '900 84px serif'; g.fillText('酒', s/2, s/2);
   });
+
+  const tex = gl.createTexture();
+  gl.bindTexture(gl.TEXTURE_2D, tex);
+  gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, cv);
+  gl.generateMipmap(gl.TEXTURE_2D);
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR);
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+  return tex;
+}
+
+// Dedicated 256x256 Transparent RGBA Anime Face Texture for Kanon's 3D Head!
+function createAnimeFaceTexture(gl) {
+  const S = 256, cv = document.createElement('canvas');
+  cv.width = S; cv.height = S;
+  const g = cv.getContext('2d');
+  g.clearRect(0, 0, S, S);
+
+  const drawEye = (cx, isLeft) => {
+    const cy = 122;
+    g.fillStyle = '#ffffff';
+    g.beginPath(); g.ellipse(cx, cy, 24, 28, 0, 0, Math.PI*2); g.fill();
+    const gr = g.createLinearGradient(cx, cy-24, cx, cy+26);
+    gr.addColorStop(0, '#3b1b63'); gr.addColorStop(0.55, '#8b5cf6'); gr.addColorStop(1, '#f472b6');
+    g.fillStyle = gr;
+    g.beginPath(); g.ellipse(cx + (isLeft?1:-1), cy+2, 18, 22, 0, 0, Math.PI*2); g.fill();
+    g.fillStyle = '#1b0d33';
+    g.beginPath(); g.ellipse(cx + (isLeft?1:-1), cy+3, 8.5, 11, 0, 0, Math.PI*2); g.fill();
+    g.fillStyle = 'rgba(255,190,224,0.8)';
+    g.beginPath(); g.ellipse(cx + (isLeft?1:-1), cy+15, 11, 5.5, 0, 0, Math.PI*2); g.fill();
+    // Twin bright anime specular catchlights!
+    g.fillStyle = '#ffffff';
+    g.beginPath(); g.arc(cx - 7, cy - 10, 7.2, 0, Math.PI*2); g.fill();
+    g.beginPath(); g.arc(cx + 9, cy + 10, 3.2, 0, Math.PI*2); g.fill();
+    // Crisp dark upper eyelash arch
+    g.strokeStyle = '#24112e'; g.lineWidth = 8.5; g.lineCap = 'round';
+    g.beginPath(); g.moveTo(cx-26, cy-11); g.quadraticCurveTo(cx, cy-33, cx+25, cy-10); g.stroke();
+    // Delicate eyebrow
+    g.strokeStyle = '#9c4c7a'; g.lineWidth = 4;
+    g.beginPath(); g.moveTo(cx-18, cy-38); g.quadraticCurveTo(cx, cy-46, cx+18, cy-38); g.stroke();
+  };
+  drawEye(82, true);
+  drawEye(174, false);
+
+  // Soft anime cheek blush
+  g.fillStyle = 'rgba(255, 112, 166, 0.48)';
+  g.beginPath(); g.ellipse(66, 158, 22, 11, 0, 0, Math.PI*2); g.fill();
+  g.beginPath(); g.ellipse(190, 158, 22, 11, 0, 0, Math.PI*2); g.fill();
+
+  // Cute anime smile
+  g.strokeStyle = '#c84b6b'; g.lineWidth = 5.5; g.lineCap = 'round';
+  g.beginPath(); g.moveTo(112, 184); g.quadraticCurveTo(128, 198, 144, 184); g.stroke();
 
   const tex = gl.createTexture();
   gl.bindTexture(gl.TEXTURE_2D, tex);
@@ -1711,10 +1939,66 @@ function buildTokyoWorld() {
   const ring = new MeshBuilder();
   ring.cyl(0, 0, 0, 0.38, 0.38, 0.04, 18, [0.55,0.94,1.0], 7, 1.6);
 
+  // --- EXQUISITE 3D ANIME GIRL MESH (Sailor Uniform, Pleated Skirt, Sakura Twintails, Crimson Ribbons & Textured Anime Face!) ---
+  const agBody = new MeshBuilder();
+  // Loafers & White Knee-High Socks & Legs
+  for (const sx of [-0.095, 0.095]) {
+    agBody.box(sx, 0.04, 0.03, 0.09, 0.08, 0.16, [0.28, 0.14, 0.12], 0, 0); // Brown school loafers
+    agBody.cyl(sx, 0.22, 0, 0.048, 0.056, 0.32, 10, [0.96, 0.96, 0.99], 0, 0.04); // Knee-high white socks
+    agBody.cyl(sx, 0.45, 0, 0.058, 0.068, 0.18, 10, [0.99, 0.88, 0.82], 0, 0.04); // Thighs
+  }
+  // Navy Flared Pleated Skirt + Crisp White Hem Stripe
+  agBody.cyl(0, 0.65, 0, 0.31, 0.16, 0.36, 16, [0.12, 0.17, 0.34], 0, 0.04);
+  agBody.cyl(0, 0.49, 0, 0.315, 0.305, 0.03, 16, [0.95, 0.97, 1.0], 0, 0.08);
+  // Crisp White Sailor Blouse Torso + Navy Sailor Collar + Crimson Neckerchief Bow!
+  agBody.cyl(0, 1.00, 0, 0.16, 0.19, 0.42, 12, [0.97, 0.98, 1.0], 0, 0.06);
+  agBody.cyl(0, 1.15, 0, 0.21, 0.18, 0.11, 12, [0.13, 0.19, 0.38], 0, 0.05); // Sailor collar
+  agBody.box(0, 1.14, -0.17, 0.34, 0.22, 0.04, [0.13, 0.19, 0.38], 0, 0.05); // Back sailor flap
+  agBody.box(0, 1.06, 0.185, 0.11, 0.14, 0.05, [0.88, 0.14, 0.28], 0, 0.12); // Crimson ribbon bow!
+  agBody.box(-0.06, 1.01, 0.19, 0.05, 0.11, 0.04, [0.85, 0.12, 0.26], 0, 0.1, 0.25);
+  agBody.box( 0.06, 1.01, 0.19, 0.05, 0.11, 0.04, [0.85, 0.12, 0.26], 0, 0.1, -0.25);
+  // Delicate Sleeves & Hands
+  agBody.cyl(-0.23, 0.98, 0.02, 0.048, 0.062, 0.40, 8, [0.97, 0.98, 1.0], 0, 0.05);
+  agBody.cyl( 0.23, 0.98, 0.02, 0.048, 0.062, 0.40, 8, [0.97, 0.98, 1.0], 0, 0.05);
+  agBody.sph(-0.23, 0.77, 0.03, 0.048, 0.05, 0.048, 8, [0.99, 0.88, 0.82], 0, 0.04);
+  agBody.sph( 0.23, 0.77, 0.03, 0.048, 0.05, 0.048, 8, [0.99, 0.88, 0.82], 0, 0.04);
+  // Neck & Anime Proportioned Head + Rich Sakura Hair Bangs, Crown, Crimson Ribbons & Layered Twintails
+  agBody.cyl(0, 1.25, 0, 0.055, 0.055, 0.12, 8, [0.99, 0.87, 0.80], 0, 0.02);
+  agBody.sph(0, 1.44, 0, 0.20, 0.21, 0.195, 14, [0.99, 0.88, 0.81], 0, 0.04);
+  const pk = [0.92, 0.34, 0.56], pkD = [0.74, 0.22, 0.44], rib = [0.90, 0.12, 0.26];
+  agBody.sph(0, 1.51, -0.025, 0.222, 0.185, 0.215, 14, pk, 0, 0.03); // Saturated sakura crown
+  agBody.cyl(-0.185, 1.35, 0.055, 0.032, 0.052, 0.30, 8, pk, 0, 0.02); // Tapered side hair locks
+  agBody.cyl( 0.185, 1.35, 0.055, 0.032, 0.052, 0.30, 8, pk, 0, 0.02);
+  // Sculpted 3-strand anime fringe bangs (curved around forehead!)
+  agBody.cyl(0,     1.56, 0.175, 0.038, 0.068, 0.13, 8, pk, 0, 0.03);
+  agBody.cyl(-0.09, 1.55, 0.155, 0.036, 0.064, 0.14, 8, pk, 0, 0.03);
+  agBody.cyl( 0.09, 1.55, 0.155, 0.036, 0.064, 0.14, 8, pk, 0, 0.03);
+  agBody.box(0, 1.38, -0.16, 0.33, 0.34, 0.10, pkD, 0, 0.02); // Back hair
+  // Cute Crimson Twintail Ribbons & Ahoge!
+  agBody.sph(-0.225, 1.52, -0.03, 0.068, 0.052, 0.052, 8, rib, 0, 0.12);
+  agBody.sph( 0.225, 1.52, -0.03, 0.068, 0.052, 0.052, 8, rib, 0, 0.12);
+  agBody.cyl(0.03, 1.72, 0, 0.02, 0.006, 0.11, 6, pk, 0, 0.06); // Ahoge
+  // Smoothly curved transparent Anime Eyes/Blush/Smile Decal wrapping Kanon's 3D face (mat=11 -> uFaceTex)!
+  const fSegs = 6, fR = 0.204, fY0 = 1.28, fY1 = 1.535;
+  for (let i=0; i<fSegs; i++) {
+    const u0 = i/fSegs, u1 = (i+1)/fSegs;
+    const a0 = (u0 - 0.5) * 1.48, a1 = (u1 - 0.5) * 1.48, am = (a0+a1)/2;
+    const x0 = Math.sin(a0)*fR, z0 = Math.cos(a0)*fR, x1 = Math.sin(a1)*fR, z1 = Math.cos(a1)*fR;
+    agBody.quad([x0,fY0,z0],[x1,fY0,z1],[x1,fY1,z1],[x0,fY1,z0],[Math.sin(am),0,Math.cos(am)],[1,1,1],11,0.18,[u0,0,u1,1]);
+  }
+
+  // Separate animated flowing Twintails mesh (sways gently in the Tokyo night breeze!)
+  const agTwins = new MeshBuilder();
+  for (const sx of [-1, 1]) {
+    agTwins.cyl(sx * 0.28, 1.24, -0.08, 0.105, 0.055, 0.52, 10, pk, 0, 0.03);
+    agTwins.cyl(sx * 0.32, 0.90, -0.10, 0.048, 0.10, 0.30, 10, pkD, 0, 0.02);
+  }
+
   return {
     staticData: m.toF32(), lanternData: lanternM.toF32(),
     bodyData: npcBody.toF32(), apronData: npcApron.toF32(), headData: npcHead.toF32(),
     hairData: npcHair.toF32(), bandData: npcBand.toF32(), umbData: umb.toF32(), ringData: ring.toF32(),
+    agBodyData: agBody.toF32(), agTwinsData: agTwins.toF32(),
     animLanterns
   };
 }
@@ -1772,6 +2056,7 @@ precision highp float;
 in vec3 vW, vN, vC; in vec2 vUv; in float vM, vE;
 out vec4 fragColor;
 uniform sampler2D uAtlas;
+uniform sampler2D uFaceTex;
 uniform vec3 uCamPos, uLightPos[10], uLightCol[10], uPulsePos;
 uniform float uTime, uAwakening, uPulseAmt;
 float h21(vec2 p){p=fract(p*vec2(234.34,435.345));p+=dot(p,p+34.23);return fract(p.x*p.y);}
@@ -1780,7 +2065,13 @@ void main(){
   vec3 N = normalize(vN), V = normalize(uCamPos - vW), base = vC;
   float rough = 0.72, wet = 0.0, em = vE; int mat = int(vM + 0.5);
 
-  if (mat == 10) {
+  if (mat == 11) {
+    // Transparent RGBA Anime Face Decal (eyes, eyelashes, catchlights, blush, smile!)
+    vec4 ft = texture(uFaceTex, vUv);
+    if (ft.a < 0.14) discard;
+    base = pow(ft.rgb, vec3(2.2));
+    rough = 0.25;
+  } else if (mat == 10) {
     // Crisp Procedural Japanese Signage / Shoji / Vending Atlas!
     vec3 tex = pow(texture(uAtlas, vUv).rgb, vec3(2.2));
     base = tex * vC;
@@ -1890,6 +2181,7 @@ function mkVAO(f32) {
 }
 
 const atlasTex = createJapaneseAtlasTexture(gl);
+const faceTex = createAnimeFaceTexture(gl);
 const skyProg = mkProg(SKY_VS, SKY_FS);
 const worldProg = mkProg(WORLD_VS, WORLD_FS);
 const rainProg = mkProg(RAIN_VS, RAIN_FS);
@@ -1899,6 +2191,7 @@ const geo = buildTokyoWorld();
 const mStatic = mkVAO(geo.staticData), mLantern = mkVAO(geo.lanternData);
 const mBody = mkVAO(geo.bodyData), mApron = mkVAO(geo.apronData), mHead = mkVAO(geo.headData);
 const mHair = mkVAO(geo.hairData), mBand = mkVAO(geo.bandData), mUmb = mkVAO(geo.umbData), mRing = mkVAO(geo.ringData);
+const mAgBody = mkVAO(geo.agBodyData), mAgTwins = mkVAO(geo.agTwinsData);
 
 // Rain streak line buffer (260 slanted streaks = 520 vertices)
 const RAIN_COUNT = 260, rainDrops = [], rainBuf = new Float32Array(RAIN_COUNT * 2 * 4);
@@ -2183,12 +2476,39 @@ function renderSparks(sparks) {
   }));
 }
 
+// Live2D-Style Expression Controller for Kanon's Portrait
+let kanonMoodTimer = null;
+function setKanonMood(mood, label) {
+  const el = document.getElementById('kanonPortrait');
+  const pill = document.getElementById('kanonMood');
+  if (!el) return;
+  el.classList.remove('happy', 'blush');
+  if (mood === 'happy') el.classList.add('happy');
+  else if (mood === 'blush') el.classList.add('blush');
+  if (pill && label) pill.textContent = label;
+  clearTimeout(kanonMoodTimer);
+  if (mood !== 'normal') {
+    kanonMoodTimer = setTimeout(() => {
+      el.classList.remove('happy', 'blush');
+      if (pill) pill.textContent = '🌸 开心期待中 · 女子高生口調';
+    }, 5200);
+  }
+}
+// Natural anime eye blink loop!
+setInterval(() => {
+  const el = document.getElementById('kanonPortrait');
+  if (!el || !state.activeNpc?.isAnimeGirl || el.classList.contains('happy')) return;
+  el.classList.add('blink');
+  setTimeout(() => el.classList.remove('blink'), 130);
+}, 3600);
+
 function openNpcChat(npc) {
   sound.init();
   if (document.pointerLockElement) document.exitPointerLock();
   state.activeNpc = npc;
   glideTo(npc.camPos, npc.lookAt);
 
+  if (npc.id === 'kanon') completeMission('m_kanon');
   if (npc.id === 'ren') completeMission('m_kissaten');
   if (npc.id === 'misaki' && state.heldItem?.id === 'bento') completeMission('m_bento');
   if (npc.id === 'kenta') completeMission('m_station');
@@ -2196,6 +2516,11 @@ function openNpcChat(npc) {
 
   const panel = document.getElementById('chatPanel');
   panel.classList.toggle('hide-furi', !state.showFurigana);
+  document.getElementById('animeStage').classList.toggle('show', !!npc.isAnimeGirl);
+  if (npc.isAnimeGirl) {
+    const isFav = state.heldItem && ['cream_soda','pudding','takoyaki','corn_soup','ehagaki'].includes(state.heldItem.id);
+    setKanonMood(isFav ? 'happy' : 'normal', isFav ? '✨ 哇！是我最喜欢的礼物〜！' : '🌸 开心期待中 · 女子高生口調');
+  }
   document.getElementById('chatAva').textContent = npc.icon;
   document.getElementById('chatNpcName').textContent = npc.name;
   document.getElementById('chatNpcRole').textContent = npc.role;
@@ -2316,6 +2641,10 @@ Rules:
     const localHits = detectAnkiLocal(text, state.activeMissionCards);
     const hits = [...new Set([...(Array.isArray(res.matched_anki_ids)?res.matched_anki_ids:[]), ...localHits])].filter(id => valid.has(id));
     for (const cid of hits) { const c = state.cards.find(x => x.id === cid); if (c?.due) await markCardMastered(c, 3); }
+    if (npc.isAnimeGirl) {
+      if (hits.length) setKanonMood('happy', '✨ 太厉害啦！自然用出了目标日语词！');
+      else if (/可愛|かわいい|好[すき]|うれし|嬉し|ありがとう|メロン|プリン|たこ焼/.test(text)) setKanonMood('blush', '💕 诶嘿嘿…突然这么说有点害羞呢');
+    }
 
     const replyText = res.reply || 'なるほど、いいですね！';
     hist.push({ role:'npc', text:replyText, cn:res.translation||'', better:res.better_version||'', coaching:res.coaching||'', hits });
@@ -2522,6 +2851,7 @@ document.querySelectorAll('#spotSeg button').forEach(b => b.addEventListener('cl
   closeNpcChat();
   const sp = b.dataset.spot;
   if (sp === 'bridge') glideTo([-0.6, 2.35, 3.0], [2.4, 1.85, -3.5]);
+  else if (sp === 'kanon') glideTo([-4.2, 1.82, 0.0], [-4.5, 1.35, 3.2]);
   else if (sp === 'konbini') glideTo([10.5, 2.2, 1.2], [15.5, 1.75, -5.8]);
   else if (sp === 'kissaten') glideTo([-10.2, 2.2, 1.2], [-15.0, 1.75, -5.8]);
   else if (sp === 'shrine') glideTo([-7.2, 2.2, 1.2], [-12.2, 1.75, 6.2]);
@@ -2654,7 +2984,7 @@ document.getElementById('fileImport').addEventListener('change', async e => {
 // 12. MAIN 60FPS WEBGL2 RENDER LOOP
 // ============================================================================
 const uS = { r:gl.getUniformLocation(skyProg,'uCamRight'), u:gl.getUniformLocation(skyProg,'uCamUp'), f:gl.getUniformLocation(skyProg,'uCamFwd'), a:gl.getUniformLocation(skyProg,'uAspect'), t:gl.getUniformLocation(skyProg,'uTanHalfFov'), tm:gl.getUniformLocation(skyProg,'uTime'), aw:gl.getUniformLocation(skyProg,'uAwakening') };
-const uW = { vp:gl.getUniformLocation(worldProg,'uViewProj'), m:gl.getUniformLocation(worldProg,'uModel'), ti:gl.getUniformLocation(worldProg,'uTint'), cp:gl.getUniformLocation(worldProg,'uCamPos'), tm:gl.getUniformLocation(worldProg,'uTime'), aw:gl.getUniformLocation(worldProg,'uAwakening'), lp:gl.getUniformLocation(worldProg,'uLightPos'), lc:gl.getUniformLocation(worldProg,'uLightCol'), pp:gl.getUniformLocation(worldProg,'uPulsePos'), pa:gl.getUniformLocation(worldProg,'uPulseAmt'), at:gl.getUniformLocation(worldProg,'uAtlas') };
+const uW = { vp:gl.getUniformLocation(worldProg,'uViewProj'), m:gl.getUniformLocation(worldProg,'uModel'), ti:gl.getUniformLocation(worldProg,'uTint'), cp:gl.getUniformLocation(worldProg,'uCamPos'), tm:gl.getUniformLocation(worldProg,'uTime'), aw:gl.getUniformLocation(worldProg,'uAwakening'), lp:gl.getUniformLocation(worldProg,'uLightPos'), lc:gl.getUniformLocation(worldProg,'uLightCol'), pp:gl.getUniformLocation(worldProg,'uPulsePos'), pa:gl.getUniformLocation(worldProg,'uPulseAmt'), at:gl.getUniformLocation(worldProg,'uAtlas'), ft:gl.getUniformLocation(worldProg,'uFaceTex') };
 const uR = { vp:gl.getUniformLocation(rainProg,'uViewProj') };
 const uP = { vp:gl.getUniformLocation(partProg,'uViewProj'), dpr:gl.getUniformLocation(partProg,'uDpr') };
 const idMat = mat4Id(), skyVAO = gl.createVertexArray();
@@ -2795,6 +3125,7 @@ function loop(now) {
   // 2. Textured Japanese Alley & Multi-Part Characters
   gl.enable(gl.DEPTH_TEST); gl.enable(gl.CULL_FACE); gl.useProgram(worldProg);
   gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, atlasTex); gl.uniform1i(uW.at, 0);
+  gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, faceTex); gl.uniform1i(uW.ft, 1);
   gl.uniformMatrix4fv(uW.vp, false, cam.viewProj); gl.uniform3fv(uW.cp, cam.pos);
   gl.uniform1f(uW.tm, t); gl.uniform1f(uW.aw, state.awakening);
   gl.uniform3fv(uW.lp, LIGHT_POS); gl.uniform3fv(uW.lc, LIGHT_COL);
@@ -2813,9 +3144,20 @@ function loop(now) {
   for (let i=0;i<NPCS.length;i++) {
     const n = NPCS[i], br = 1 + Math.sin(t*2.1+i)*0.018;
     const dist = Math.hypot(cam.pos[0]-n.pos[0], cam.pos[2]-n.pos[2]);
-    const yaw = dist < 8.5 ? Math.atan2(cam.pos[0]-n.pos[0], cam.pos[2]-n.pos[2]) : n.faceYaw + Math.sin(t*0.5+i)*0.14;
+    const yaw = dist < 9.5 ? Math.atan2(cam.pos[0]-n.pos[0], cam.pos[2]-n.pos[2]) : n.faceYaw + Math.sin(t*0.5+i)*0.14;
     const mm = mat4TRS(n.pos[0], n.pos[1], n.pos[2], 0, yaw, 0, 1, br, 1);
     gl.uniformMatrix4fv(uW.m, false, mm);
+    if (n.isAnimeGirl) {
+      gl.uniform3f(uW.ti, 1,1,1);
+      gl.bindVertexArray(mAgBody.vao); gl.drawArrays(gl.TRIANGLES, 0, mAgBody.count);
+      // Gently swaying anime twintails in the night rain breeze!
+      const sw = Math.sin(t*2.3) * 0.06;
+      gl.uniformMatrix4fv(uW.m, false, mat4TRS(n.pos[0], n.pos[1], n.pos[2], sw*0.5, yaw, sw, 1, br, 1));
+      gl.bindVertexArray(mAgTwins.vao); gl.drawArrays(gl.TRIANGLES, 0, mAgTwins.count);
+      gl.uniformMatrix4fv(uW.m, false, mm);
+      if (n.umbrella) { gl.uniform3fv(uW.ti, n.umbrella); gl.bindVertexArray(mUmb.vao); gl.drawArrays(gl.TRIANGLES, 0, mUmb.count); }
+      continue;
+    }
     gl.uniform3fv(uW.ti, n.coat); gl.bindVertexArray(mBody.vao); gl.drawArrays(gl.TRIANGLES, 0, mBody.count);
     gl.uniform3fv(uW.ti, n.apron); gl.bindVertexArray(mApron.vao); gl.drawArrays(gl.TRIANGLES, 0, mApron.count);
     gl.uniform3f(uW.ti, 1,1,1); gl.bindVertexArray(mHead.vao); gl.drawArrays(gl.TRIANGLES, 0, mHead.count);

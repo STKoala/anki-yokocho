@@ -5,6 +5,7 @@
 > *A zero-dependency procedural WebGL2 3D rainy Tokyo backstreet for immersive Japanese learning — featuring 6 DeepSeek-powered AI NPCs, 30 interactive everyday items, inline phrasing coaching, and real-time AnkiConnect SRS sync.*
 
 ![東京・灯火横丁 Preview](docs/preview.png)
+![二次元看板娘 花音](docs/preview-kanon.png)
 
 ## ✨ 核心特性 (Highlights)
 
@@ -12,7 +13,8 @@
   - 全部前端集成在单个 [index.html](index.html)（未压缩 ~163 KB，gzip 仅 **~53 KB**），未引入 Three.js 或任何外部资源。
   - 运行时通过 HTML5 Canvas 动态绘制 `1024×1024` 高清日文招牌图集：竖排发光招牌（`灯火ラーメン`、`純喫茶 琥珀`、`たこ焼き`）、蓝染 `麺` 暖帘、`24H あかりマート` 便利店门头、`あったか〜い / つめた〜い` 自贩机、LED 车站 `発車標`、`雨夜駅` 站牌、木牌菜单 `品書き` 与湿润斑马线。
   - 纯 GLSL ES 3.00 渲染雨滴涟漪倒影、多光源街灯、电线杆与弧形悬垂电线、斜落动画雨丝、摇曳赤提灯与飘落樱瓣；纯 Web Audio API 合成雨声、黑胶爵士和弦与交互音效。
-- **把背卡片变成真实的东京生活体验（30 种可交互物品 + 6 位不同语域 AI NPC）**
+- **把背卡片变成真实的东京生活体验（30 种可交互物品 + 7 位不同语域 AI NPC）**
+  - **🌸 花音（かのん · 桜坂高校看板娘 · 动漫口语 + 动态 Galgame 立绘）**：水手服、樱粉摇曳双马尾、透明粉伞与 3D 动漫脸贴图，聊天窗口内置会呼吸眨眼、随好感与命中词卡切换害羞/星星眼的动态立绘；送她蜜瓜汽水、昭和硬布丁或章鱼烧会触发专属反应！
   - **🏪 美咲**（24H 便利店店员 · 敬语）：从开放冷柜拿起三文鱼饭团或炸鸡便当 → 放进微波炉加热 → 拿去收银台结账；门口自贩机投币可得热玉米浓汤。
   - **🍜 源さん**（灯火拉面屋大将 · 温暖口语）：点盐味拉面、选面条硬度（`硬め`）、加面（`替え玉`）、点煎饺。
   - **☕ 蓮**（昭和純喫茶 琥珀 · 丁寧語）：虹吸咖啡、昭和硬布丁、蜜瓜汽水、可开关黑胶唱片机与东京晚报。

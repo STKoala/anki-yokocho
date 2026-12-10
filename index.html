@@ -1,0 +1,2793 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>東京・灯火横丁 — 3D 沉浸式日语生活沙盒 × DeepSeek AI × Anki</title>
+<style>
+  :root {
+    --bg: #050811;
+    --glass: rgba(10, 13, 24, 0.78);
+    --glass-strong: rgba(9, 12, 22, 0.93);
+    --border: rgba(255, 206, 178, 0.17);
+    --border-hi: rgba(255, 168, 198, 0.48);
+    --text: #f7f1ea;
+    --muted: #9da9c0;
+    --amber: #f7b267;
+    --sakura: #ff9ec2;
+    --vermilion: #ff6b57;
+    --cyan: #67e8f9;
+    --emerald: #5ee2a0;
+    --sky: #74b9ff;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body {
+    width: 100%; height: 100%; overflow: hidden;
+    background: var(--bg); color: var(--text);
+    font-family: -apple-system, BlinkMacSystemFont, "Hiragino Sans", "Hiragino Kaku Gothic ProN", "Noto Sans JP", "PingFang SC", "Microsoft YaHei", sans-serif;
+    user-select: none; -webkit-user-select: none;
+  }
+  #glCanvas { position: fixed; inset: 0; width: 100%; height: 100%; display: block; cursor: crosshair; }
+  #glCanvas.hovering { cursor: pointer; }
+
+  /* Subtle center reticle (enhanced in Pointer Lock FPS mode) */
+  #crosshair {
+    position: fixed; left: 50%; top: 50%; transform: translate(-50%, -50%);
+    width: 8px; height: 8px; border-radius: 50%;
+    border: 1.5px solid rgba(255, 240, 225, 0.45);
+    background: rgba(255, 240, 225, 0.18);
+    pointer-events: none; z-index: 22;
+    opacity: 0; transition: opacity 0.18s, transform 0.15s, border-color 0.15s;
+  }
+  body.fps-locked #crosshair { opacity: 1; }
+  body.fps-locked.aim-hit #crosshair {
+    transform: translate(-50%, -50%) scale(1.65);
+    border-color: var(--cyan); background: rgba(103, 232, 249, 0.35);
+    box-shadow: 0 0 12px rgba(103, 232, 249, 0.7);
+  }
+
+  /* World-space NPC nameplates */
+  #pinLayer { position: fixed; inset: 0; pointer-events: none; overflow: hidden; z-index: 12; }
+  .npc-pin {
+    position: absolute; transform: translate(-50%, -100%);
+    pointer-events: auto; cursor: pointer;
+    display: flex; align-items: center; gap: 7px;
+    padding: 5px 11px 5px 8px; border-radius: 999px;
+    background: rgba(10, 13, 24, 0.78);
+    border: 1px solid rgba(255, 168, 198, 0.32);
+    backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px);
+    color: var(--text); font-size: 12px; font-weight: 600;
+    white-space: nowrap; box-shadow: 0 8px 24px rgba(0, 0, 0, 0.48);
+    transition: transform 0.16s ease, border-color 0.18s, background 0.18s, opacity 0.22s;
+  }
+  .npc-pin:hover, .npc-pin.active {
+    background: rgba(26, 22, 42, 0.94); border-color: var(--sakura);
+    transform: translate(-50%, -108%) scale(1.06); z-index: 20;
+  }
+  .npc-role { font-size: 10.5px; color: var(--muted); font-weight: 400; }
+  .npc-chat-dot {
+    font-size: 10px; padding: 1px 6px; border-radius: 999px; font-weight: 700;
+    background: rgba(255, 158, 194, 0.22); color: #ffd4e5;
+  }
+
+  /* Diegetic 3D Item Hover / Aim Tooltip */
+  #hoverTip {
+    position: fixed; z-index: 26; pointer-events: none;
+    transform: translate(-50%, -132%);
+    padding: 7px 12px; border-radius: 12px;
+    background: rgba(9, 13, 24, 0.92); border: 1px solid rgba(103, 232, 249, 0.45);
+    backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px);
+    box-shadow: 0 10px 28px rgba(0, 0, 0, 0.58);
+    display: none; flex-direction: column; gap: 2px; min-width: 160px;
+  }
+  #hoverTip.show { display: flex; }
+  .ht-top { display: flex; align-items: center; gap: 6px; font-size: 13.5px; font-weight: 600; color: #fff8ee; }
+  .ht-top ruby rt { font-size: 0.54em; color: var(--sakura); }
+  .ht-sub { font-size: 11px; color: #b7c4db; display: flex; justify-content: space-between; gap: 12px; }
+  .ht-act { color: var(--cyan); font-weight: 600; }
+
+  /* Top HUD Bar */
+  #topHud {
+    position: fixed; top: 12px; left: 14px; right: 14px; z-index: 30;
+    display: flex; align-items: center; justify-content: space-between; gap: 8px;
+    pointer-events: none; flex-wrap: wrap;
+  }
+  .hud-group { display: flex; align-items: center; gap: 7px; pointer-events: auto; }
+  .glass-pill {
+    display: inline-flex; align-items: center; gap: 8px;
+    padding: 6px 12px; border-radius: 999px;
+    background: var(--glass); border: 1px solid var(--border);
+    backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px);
+    box-shadow: 0 8px 26px rgba(0, 0, 0, 0.38); font-size: 12.5px;
+  }
+  .brand-title { font-weight: 700; color: #ffd9c2; letter-spacing: 0.5px; }
+  .brand-sub { font-size: 10.5px; color: var(--muted); }
+  .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--amber); box-shadow: 0 0 8px var(--amber); }
+  .dot.ok { background: var(--emerald); box-shadow: 0 0 10px var(--emerald); }
+
+  button.pill-btn {
+    appearance: none; border: 1px solid var(--border);
+    background: var(--glass); color: var(--text);
+    padding: 6px 11px; border-radius: 999px; font-size: 12px; font-weight: 500;
+    cursor: pointer; display: inline-flex; align-items: center; gap: 6px;
+    backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px);
+    transition: all 0.16s ease;
+  }
+  button.pill-btn:hover { border-color: var(--border-hi); background: rgba(24, 28, 48, 0.92); transform: translateY(-1px); }
+  button.pill-btn.active { background: rgba(255, 158, 194, 0.22); border-color: var(--sakura); color: #ffe3ee; }
+
+  .seg {
+    display: inline-flex; padding: 3px; border-radius: 999px;
+    background: var(--glass); border: 1px solid var(--border);
+    backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px);
+  }
+  .seg button {
+    border: none; background: transparent; color: var(--muted);
+    padding: 4px 10px; border-radius: 999px; font-size: 12px; font-weight: 500;
+    cursor: pointer; transition: all 0.15s;
+  }
+  .seg button:hover { color: var(--text); }
+  .seg button.active { background: rgba(255, 158, 194, 0.22); color: #ffe4ee; box-shadow: inset 0 0 0 1px rgba(255, 158, 194, 0.36); }
+
+  .prog-track { width: 70px; height: 6px; border-radius: 999px; background: rgba(255, 255, 255, 0.12); overflow: hidden; }
+  .prog-fill { height: 100%; width: 0%; border-radius: 999px; background: linear-gradient(90deg, #67e8f9, #ff9ec2, #f7b267); transition: width 0.5s ease; }
+
+  /* Bottom-Left Minimap + Mouse-Look Controls */
+  #bottomLeft {
+    position: fixed; left: 14px; bottom: 14px; z-index: 25;
+    display: flex; flex-direction: column; gap: 8px; pointer-events: none;
+  }
+  #minimapWrap {
+    pointer-events: auto; width: 214px; padding: 8px 10px; border-radius: 14px;
+    background: rgba(9, 13, 24, 0.80); border: 1px solid rgba(255, 188, 196, 0.18);
+    backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px);
+    box-shadow: 0 10px 28px rgba(0, 0, 0, 0.48);
+  }
+  .mm-head { display: flex; justify-content: space-between; align-items: center; gap: 6px; font-size: 10.5px; color: var(--muted); margin-bottom: 5px; white-space: nowrap; }
+  .mm-head span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  #minimapCanvas { width: 192px; height: 86px; display: block; border-radius: 8px; cursor: pointer; background: rgba(4, 7, 15, 0.88); }
+  .hint-bar {
+    pointer-events: auto; display: inline-flex; align-items: center; gap: 8px; flex-wrap: wrap;
+    padding: 6px 10px; border-radius: 10px; max-width: 500px;
+    background: rgba(9, 13, 24, 0.74); border: 1px solid rgba(255, 255, 255, 0.08);
+    backdrop-filter: blur(10px); font-size: 11px; color: var(--muted);
+    transition: opacity 0.2s, transform 0.2s;
+  }
+  body.chat-open .hint-bar { opacity: 0; pointer-events: none; transform: translateY(8px); }
+  kbd {
+    display: inline-block; padding: 1px 5px; border-radius: 4px;
+    background: rgba(255, 255, 255, 0.1); border: 1px solid rgba(255, 255, 255, 0.18);
+    color: var(--text); font-size: 10px; font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  }
+
+  /* Bottom-Center Proximity Prompt & Hand Slot */
+  #bottomCenter {
+    position: fixed; left: 50%; bottom: 16px; transform: translateX(-50%); z-index: 28;
+    display: flex; flex-direction: column; align-items: center; gap: 8px;
+    pointer-events: none; transition: left 0.25s ease;
+  }
+  body.chat-open #bottomCenter { left: 28%; }
+  #proxPrompt {
+    pointer-events: auto; cursor: pointer;
+    display: none; align-items: center; gap: 8px;
+    padding: 8px 14px; border-radius: 999px;
+    background: rgba(14, 19, 36, 0.90); border: 1px solid rgba(103, 232, 249, 0.52);
+    backdrop-filter: blur(12px); color: #eef8ff; font-size: 12.5px; font-weight: 500;
+    box-shadow: 0 10px 26px rgba(0, 0, 0, 0.52);
+  }
+  #proxPrompt.show { display: inline-flex; }
+  #handBar {
+    pointer-events: auto; display: none; align-items: center; gap: 10px;
+    padding: 7px 12px; border-radius: 999px;
+    background: rgba(18, 20, 38, 0.90); border: 1px solid rgba(255, 158, 194, 0.48);
+    backdrop-filter: blur(14px); color: #fff1f6; font-size: 12.5px;
+    box-shadow: 0 10px 28px rgba(0, 0, 0, 0.52);
+  }
+  #handBar.show { display: inline-flex; }
+  #handBar ruby rt { font-size: 0.56em; color: var(--sakura); }
+  .hand-drop {
+    border: none; background: rgba(255, 255, 255, 0.1); color: var(--muted);
+    padding: 2px 8px; border-radius: 999px; font-size: 11px; cursor: pointer;
+  }
+  .hand-drop:hover { background: rgba(255, 107, 87, 0.3); color: #ffd4d8; }
+
+  /* Floating Tokyo Life Missions (Right-bottom when chat closed) */
+  #missionChip {
+    position: fixed; right: 16px; bottom: 16px; z-index: 26;
+    width: 276px; padding: 11px 13px; border-radius: 16px;
+    background: var(--glass); border: 1px solid var(--border);
+    backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px);
+    box-shadow: 0 14px 36px rgba(0, 0, 0, 0.48);
+    display: flex; flex-direction: column; gap: 7px;
+    transition: opacity 0.2s, transform 0.2s;
+  }
+  body.chat-open #missionChip { opacity: 0; pointer-events: none; transform: translateY(10px); }
+  .ms-title { font-size: 12px; font-weight: 700; color: #ffd6e6; display: flex; justify-content: space-between; align-items: center; }
+  .ms-list { display: flex; flex-direction: column; gap: 5px; }
+  .ms-item {
+    font-size: 11.5px; color: #cfd9eb; display: flex; align-items: center; gap: 6px;
+    padding: 4px 7px; border-radius: 8px; background: rgba(255, 255, 255, 0.04); cursor: pointer;
+    transition: background 0.15s;
+  }
+  .ms-item:hover { background: rgba(255, 158, 194, 0.16); }
+  .ms-item.done { color: var(--emerald); text-decoration: line-through; opacity: 0.72; }
+
+  /* Live AI NPC Conversation Panel */
+  #chatPanel {
+    position: fixed; right: 14px; top: 64px; bottom: 14px; z-index: 40;
+    width: min(472px, calc(100vw - 28px));
+    display: flex; flex-direction: column;
+    background: var(--glass-strong);
+    border: 1px solid rgba(255, 168, 198, 0.34);
+    border-radius: 20px;
+    backdrop-filter: blur(24px); -webkit-backdrop-filter: blur(24px);
+    box-shadow: 0 24px 68px rgba(0, 0, 0, 0.72), inset 0 1px 0 rgba(255, 255, 255, 0.08);
+    overflow: hidden;
+    transform: translateX(28px) scale(0.98); opacity: 0; pointer-events: none;
+    transition: transform 0.25s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.2s ease;
+  }
+  #chatPanel.open { transform: translateX(0) scale(1); opacity: 1; pointer-events: auto; }
+  .chat-head {
+    padding: 12px 14px 10px; display: flex; align-items: center; justify-content: space-between; gap: 8px;
+    border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+    background: linear-gradient(180deg, rgba(255, 158, 194, 0.11), transparent);
+  }
+  .npc-id { display: flex; align-items: center; gap: 9px; min-width: 0; }
+  .npc-ava {
+    width: 34px; height: 34px; border-radius: 12px; display: flex; align-items: center; justify-content: center;
+    font-size: 18px; background: rgba(255, 158, 194, 0.16); border: 1px solid rgba(255, 158, 194, 0.38); flex-shrink: 0;
+  }
+  .npc-meta { display: flex; flex-direction: column; min-width: 0; }
+  .npc-meta-name { font-size: 14px; font-weight: 700; color: #fff6f9; display: flex; align-items: center; gap: 6px; }
+  .npc-meta-sub { font-size: 11px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .engine-tag {
+    font-size: 10px; padding: 1px 6px; border-radius: 999px; font-weight: 600; cursor: pointer;
+    background: rgba(103, 232, 249, 0.15); color: var(--cyan); border: 1px solid rgba(103, 232, 249, 0.34);
+  }
+  .engine-tag.offline { background: rgba(247, 178, 103, 0.16); color: var(--amber); border-color: rgba(247, 178, 103, 0.36); }
+
+  .head-btns { display: flex; align-items: center; gap: 5px; }
+  .icon-btn {
+    width: 29px; height: 29px; border-radius: 999px;
+    border: 1px solid rgba(255, 255, 255, 0.12);
+    background: rgba(255, 255, 255, 0.05); color: var(--text);
+    cursor: pointer; display: inline-flex; align-items: center; justify-content: center;
+    font-size: 12px; transition: all 0.15s;
+  }
+  .icon-btn:hover { background: rgba(255, 255, 255, 0.15); }
+  .icon-btn.active { background: rgba(255, 158, 194, 0.24); border-color: var(--sakura); color: #ffe3ee; }
+
+  .anki-bar {
+    padding: 8px 13px; border-bottom: 1px solid rgba(255, 255, 255, 0.06);
+    background: rgba(6, 10, 20, 0.52); display: flex; flex-direction: column; gap: 6px;
+  }
+  .anki-bar-top { display: flex; align-items: center; justify-content: space-between; font-size: 11px; color: var(--muted); }
+  .anki-chips { display: flex; flex-wrap: wrap; gap: 6px; }
+  .anki-chip {
+    font-size: 11.5px; padding: 3px 9px; border-radius: 999px; cursor: pointer;
+    border: 1px solid rgba(255, 168, 198, 0.34); background: rgba(255, 168, 198, 0.1);
+    color: #ffe3ee; display: inline-flex; align-items: center; gap: 4px; transition: all 0.16s;
+  }
+  .anki-chip:hover { background: rgba(255, 168, 198, 0.24); transform: translateY(-1px); }
+  .anki-chip.mastered { border-color: rgba(94, 226, 160, 0.55); background: rgba(94, 226, 160, 0.16); color: #b9fad8; }
+  .anki-chip ruby rt { font-size: 0.56em; color: var(--sakura); }
+  .hide-furi ruby rt { opacity: 0; }
+
+  #chatHeldBar {
+    display: none; padding: 6px 13px;
+    background: rgba(103, 232, 249, 0.08); border-bottom: 1px solid rgba(103, 232, 249, 0.18);
+    align-items: center; justify-content: space-between; gap: 8px; font-size: 11.5px; color: #ccf4fb;
+  }
+  #chatHeldBar.show { display: flex; }
+  #chatHeldBar ruby rt { font-size: 0.56em; color: var(--sakura); }
+  .show-item-btn {
+    border: 1px solid rgba(103, 232, 249, 0.45); background: rgba(103, 232, 249, 0.16);
+    color: #e6fbff; padding: 3px 10px; border-radius: 999px; font-size: 11px; font-weight: 600; cursor: pointer;
+  }
+  .show-item-btn:hover { background: rgba(103, 232, 249, 0.3); }
+
+  #chatMessages {
+    flex: 1; overflow-y: auto; padding: 13px 14px; display: flex; flex-direction: column; gap: 12px;
+    user-select: text; -webkit-user-select: text;
+  }
+  .msg-wrap { display: flex; flex-direction: column; gap: 5px; max-width: 94%; animation: msgIn 0.2s ease; }
+  .msg-wrap.user { align-self: flex-end; align-items: flex-end; }
+  .msg-wrap.npc { align-self: flex-start; align-items: flex-start; }
+  @keyframes msgIn { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: translateY(0); } }
+  .bubble { padding: 10px 13px; border-radius: 15px; font-size: 13.8px; line-height: 1.72; word-break: break-word; }
+  .msg-wrap.user .bubble {
+    background: linear-gradient(135deg, rgba(255, 158, 194, 0.24), rgba(247, 178, 103, 0.22));
+    border: 1px solid rgba(255, 158, 194, 0.4); color: #fff6f9; border-bottom-right-radius: 4px;
+  }
+  .msg-wrap.npc .bubble {
+    background: rgba(255, 255, 255, 0.065);
+    border: 1px solid rgba(255, 255, 255, 0.11); color: #f7f9fd; border-bottom-left-radius: 4px;
+  }
+  .bubble ruby rt { font-size: 0.54em; color: var(--sakura); letter-spacing: -0.02em; }
+  .bubble-tools { display: flex; align-items: center; gap: 6px; margin-top: 6px; }
+  .b-tool {
+    border: 1px solid rgba(255, 255, 255, 0.11); background: rgba(255, 255, 255, 0.05);
+    color: var(--muted); padding: 2px 7px; border-radius: 999px; font-size: 10.5px; cursor: pointer;
+  }
+  .b-tool:hover { color: var(--text); border-color: rgba(255, 255, 255, 0.28); }
+  .trans-line {
+    margin-top: 6px; padding-top: 6px; border-top: 1px dashed rgba(255, 255, 255, 0.12);
+    font-size: 12px; color: #a9b8d4; line-height: 1.5; display: none;
+  }
+  .trans-line.show { display: block; }
+
+  .coach-strip {
+    width: 100%; padding: 7px 10px; border-radius: 10px;
+    background: rgba(116, 185, 255, 0.08); border-left: 2.5px solid var(--sky);
+    font-size: 11.5px; line-height: 1.56; color: #c7dcf7;
+    display: flex; flex-direction: column; gap: 4px;
+  }
+  .coach-better { color: #ffe5b8; font-weight: 600; }
+  .coach-better ruby rt { font-size: 0.56em; color: var(--sakura); }
+  .coach-anki-hit {
+    display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-top: 2px;
+    padding-top: 4px; border-top: 1px solid rgba(94, 226, 160, 0.22);
+    color: #9ff5c8; font-weight: 600;
+  }
+
+  .chat-foot {
+    padding: 9px 12px 12px; border-top: 1px solid rgba(255, 255, 255, 0.08);
+    background: rgba(6, 9, 18, 0.65); display: flex; flex-direction: column; gap: 8px;
+  }
+  .sparks-row { display: flex; gap: 6px; overflow-x: auto; padding-bottom: 2px; scrollbar-width: none; }
+  .sparks-row::-webkit-scrollbar { display: none; }
+  .spark-chip {
+    flex-shrink: 0; font-size: 11.5px; padding: 4px 10px; border-radius: 999px;
+    border: 1px solid rgba(255, 255, 255, 0.13); background: rgba(255, 255, 255, 0.05);
+    color: #d9e3f5; cursor: pointer; transition: all 0.15s; white-space: nowrap;
+  }
+  .spark-chip:hover { border-color: var(--sakura); background: rgba(255, 158, 194, 0.18); color: #fff5f9; }
+  .input-row { display: flex; align-items: center; gap: 7px; }
+  #chatInput {
+    flex: 1; padding: 10px 13px; border-radius: 12px;
+    border: 1px solid rgba(255, 255, 255, 0.14);
+    background: rgba(14, 19, 34, 0.9); color: var(--text); font-size: 13.5px;
+    outline: none; user-select: text; -webkit-user-select: text;
+  }
+  #chatInput:focus { border-color: var(--sakura); }
+  .mic-btn {
+    width: 38px; height: 38px; border-radius: 12px;
+    border: 1px solid rgba(255, 255, 255, 0.14); background: rgba(255, 255, 255, 0.06);
+    color: var(--text); font-size: 15px; cursor: pointer; display: inline-flex; align-items: center; justify-content: center;
+  }
+  .mic-btn.recording { background: rgba(255, 107, 87, 0.32); border-color: var(--vermilion); animation: pulseMic 1s infinite; }
+  @keyframes pulseMic { 0%,100% { box-shadow: 0 0 0 0 rgba(255,107,87,0.5); } 50% { box-shadow: 0 0 0 8px rgba(255,107,87,0); } }
+  .send-btn {
+    padding: 0 15px; height: 38px; border-radius: 12px;
+    border: 1px solid rgba(255, 158, 194, 0.55);
+    background: linear-gradient(135deg, rgba(255, 158, 194, 0.32), rgba(247, 178, 103, 0.26));
+    color: #fff6fa; font-size: 13px; font-weight: 600; cursor: pointer;
+  }
+  .send-btn:hover { background: linear-gradient(135deg, rgba(255, 158, 194, 0.48), rgba(247, 178, 103, 0.4)); }
+  .send-btn:disabled { opacity: 0.45; cursor: default; }
+
+  /* Modals */
+  .modal-backdrop {
+    position: fixed; inset: 0; z-index: 60;
+    background: rgba(4, 6, 14, 0.68); backdrop-filter: blur(8px);
+    display: none; align-items: center; justify-content: center; padding: 16px;
+  }
+  .modal-backdrop.open { display: flex; }
+  .modal-box {
+    width: min(540px, 100%); max-height: calc(100vh - 44px); overflow-y: auto;
+    background: rgba(12, 16, 29, 0.97); border: 1px solid rgba(255, 188, 206, 0.28);
+    border-radius: 20px; padding: 20px 22px;
+    box-shadow: 0 24px 72px rgba(0, 0, 0, 0.75);
+    display: flex; flex-direction: column; gap: 13px; user-select: text; -webkit-user-select: text;
+  }
+  .modal-title { display: flex; align-items: center; justify-content: space-between; font-size: 16.5px; font-weight: 700; color: #ffe0ec; }
+  .field-row { display: flex; flex-direction: column; gap: 5px; }
+  .field-row label { font-size: 12px; color: var(--muted); font-weight: 500; }
+  .field-row input, .field-row select {
+    width: 100%; padding: 9px 11px; border-radius: 10px;
+    border: 1px solid rgba(255, 255, 255, 0.14);
+    background: rgba(6, 9, 18, 0.88); color: var(--text); font-size: 13px; outline: none;
+  }
+  .field-row input:focus, .field-row select:focus { border-color: var(--sakura); }
+  .inline-row { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+  .primary-btn {
+    padding: 9px 14px; border-radius: 10px; border: 1px solid rgba(255, 158, 194, 0.55);
+    background: linear-gradient(135deg, rgba(255, 158, 194, 0.32), rgba(247, 178, 103, 0.26));
+    color: #fff6fa; font-size: 12.5px; font-weight: 600; cursor: pointer;
+  }
+  .secondary-btn {
+    padding: 8px 12px; border-radius: 10px; border: 1px solid rgba(255, 255, 255, 0.14);
+    background: rgba(255, 255, 255, 0.06); color: var(--text); font-size: 12px; cursor: pointer;
+  }
+  .secondary-btn:hover { background: rgba(255, 255, 255, 0.13); }
+  .status-msg { font-size: 12px; padding: 9px 11px; border-radius: 10px; background: rgba(255,255,255,0.05); color: #cfd9ec; line-height: 1.55; }
+  .status-msg.ok { background: rgba(94, 226, 160, 0.12); color: #acf6cf; border: 1px solid rgba(94, 226, 160, 0.32); }
+  .status-msg.err { background: rgba(255, 107, 87, 0.14); color: #ffb4bb; border: 1px solid rgba(255, 107, 87, 0.34); }
+  .code-block {
+    background: rgba(4, 7, 14, 0.9); border: 1px solid rgba(255, 255, 255, 0.1);
+    border-radius: 10px; padding: 9px 11px; font-size: 11px; line-height: 1.5;
+    color: #b5e8d5; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; white-space: pre; overflow-x: auto;
+  }
+
+  #toast {
+    position: fixed; top: 64px; left: 50%; transform: translateX(-50%) translateY(-10px);
+    z-index: 75; padding: 8px 16px; border-radius: 999px;
+    background: rgba(13, 18, 34, 0.94); border: 1px solid rgba(255, 168, 198, 0.45);
+    color: #fff3f8; font-size: 12.5px; font-weight: 500; max-width: min(540px, calc(100vw - 32px));
+    text-align: center; box-shadow: 0 12px 32px rgba(0, 0, 0, 0.56);
+    opacity: 0; pointer-events: none; transition: all 0.22s ease;
+  }
+  #toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
+
+  @media (max-width: 780px) {
+    .brand-sub, .hint-bar, #minimapWrap, #missionChip { display: none; }
+    #chatPanel { top: 58px; right: 8px; bottom: 8px; width: calc(100vw - 16px); }
+    body.chat-open #bottomCenter { display: none; }
+  }
+</style>
+</head>
+<body>
+
+<canvas id="glCanvas"></canvas>
+<div id="crosshair"></div>
+<div id="pinLayer"></div>
+
+<div id="hoverTip">
+  <div class="ht-top"><span id="htIcon">🍱</span><span id="htName">唐揚げ弁当</span></div>
+  <div class="ht-sub"><span id="htCn">炸鸡便当</span><span class="ht-act" id="htAct">点击拿起</span></div>
+</div>
+
+<!-- Top HUD -->
+<div id="topHud">
+  <div class="hud-group">
+    <div class="glass-pill">
+      <span class="brand-title">東京・灯火横丁</span>
+      <span class="brand-sub">日本語没入サンドボックス</span>
+    </div>
+    <button class="pill-btn" id="btnAiModal" title="DeepSeek API 设置">
+      <span class="dot" id="aiDot"></span>
+      <span id="aiStatusLabel">DeepSeek 离线体验</span>
+    </button>
+    <button class="pill-btn" id="btnAnkiModal" title="连接桌面端 AnkiConnect 同步日语牌组">
+      <span class="dot" id="ankiDot"></span>
+      <span id="ankiStatusLabel">日语生活词库 (30)</span>
+    </button>
+  </div>
+
+  <div class="hud-group">
+    <div class="seg" id="spotSeg">
+      <button data-spot="bridge" class="active">🌉 商店街全景</button>
+      <button data-spot="konbini">🏪 便利店·拉面</button>
+      <button data-spot="kissaten">☕ 纯喫茶·屋台</button>
+      <button data-spot="shrine">⛩️ 神社·车站</button>
+    </div>
+    <button class="pill-btn active" id="btnMouseMode" title="切换鼠标随动 / 360° 锁定视角">👁️ 鼠标随动</button>
+  </div>
+
+  <div class="hud-group">
+    <div class="glass-pill" title="在日语对话中自然用出 Anki 词会点亮整条东京街区并迎来晨曦">
+      <span id="progLabel" style="color:#ffdbe9;font-weight:600;">0 / 12</span>
+      <div class="prog-track"><div class="prog-fill" id="progFill"></div></div>
+    </div>
+    <button class="pill-btn" id="btnAudio">🌧️ 雨音开</button>
+  </div>
+</div>
+
+<!-- Bottom-Left Minimap + Mouse-Look Controls -->
+<div id="bottomLeft">
+  <div id="minimapWrap">
+    <div class="mm-head"><span>🗺️ 灯火横丁地图（点击直达）</span><span id="mmLocName">灯火石橋</span></div>
+    <canvas id="minimapCanvas" width="192" height="86"></canvas>
+  </div>
+  <div class="hint-bar">
+    <span><kbd>移动鼠标</kbd> 直接转视角</span>
+    <span><kbd>点击空地</kbd> 锁定360°视角</span>
+    <span><kbd>WASD</kbd> 漫步</span>
+    <span><kbd>E / 左键</kbd> 互动与对话</span>
+    <span><kbd>Esc</kbd> 解锁鼠标</span>
+  </div>
+</div>
+
+<!-- Bottom-Center Proximity & Hand Slot -->
+<div id="bottomCenter">
+  <div id="proxPrompt"><kbd>E</kbd><span id="proxText">和 美咲 对话</span></div>
+  <div id="handBar">
+    <span id="handText">🖐 手持：🍱 唐揚げ弁当</span>
+    <button class="hand-drop" id="btnDropItem">放回</button>
+  </div>
+</div>
+
+<!-- Optional Cozy Tokyo Daily Moments -->
+<div id="missionChip">
+  <div class="ms-title">
+    <span>🏮 今夜の東京さんぽ</span>
+    <span style="font-size:10.5px;color:var(--muted);font-weight:400;">点一项去逛逛</span>
+  </div>
+  <div class="ms-list" id="missionList"></div>
+</div>
+
+<!-- Live Japanese AI NPC Chat Panel -->
+<div id="chatPanel">
+  <div class="chat-head">
+    <div class="npc-id">
+      <div class="npc-ava" id="chatAva">🏪</div>
+      <div class="npc-meta">
+        <div class="npc-meta-name">
+          <span id="chatNpcName">美咲</span>
+          <span class="engine-tag offline" id="chatEngineTag">离线体验</span>
+        </div>
+        <div class="npc-meta-sub" id="chatNpcRole">あかりマート 24H 店员 · 丁寧語</div>
+      </div>
+    </div>
+    <div class="head-btns">
+      <button class="icon-btn active" id="btnChatFuri" title="显隐日语假名注音" style="font-weight:700;">あ</button>
+      <button class="icon-btn active" id="btnAutoSpeak" title="自动朗读日语回复">🔊</button>
+      <button class="icon-btn" id="btnRefreshWords" title="换一批 Anki 目标词">🎲</button>
+      <button class="icon-btn" id="btnCloseChat" title="结束对话继续逛街 (Esc)">✕</button>
+    </div>
+  </div>
+
+  <div class="anki-bar">
+    <div class="anki-bar-top">
+      <span>🎯 本场可顺手用进对话的日语 Anki 词（点词看释义与发音）</span>
+      <span style="color:var(--emerald);">用出即复习</span>
+    </div>
+    <div class="anki-chips" id="chatAnkiChips"></div>
+  </div>
+
+  <div id="chatHeldBar">
+    <span id="chatHeldLabel">🖐 手持：🍱 唐揚げ弁当</span>
+    <button class="show-item-btn" id="btnShowHeld">递给 TA / 聊这个</button>
+  </div>
+
+  <div id="chatMessages"></div>
+
+  <div class="chat-foot">
+    <div class="sparks-row" id="chatSparks"></div>
+    <div class="input-row">
+      <button class="mic-btn" id="btnMic" title="日语语音输入 (ja-JP)">🎤</button>
+      <input type="text" id="chatInput" placeholder="用日语自由聊吧（也可以直接问中文怎么说，Enter 发送）..." autocomplete="off" />
+      <button class="send-btn" id="btnSend">发送</button>
+    </div>
+  </div>
+</div>
+
+<!-- DeepSeek AI Settings Modal -->
+<div class="modal-backdrop" id="aiModal">
+  <div class="modal-box">
+    <div class="modal-title">
+      <span>🤖 DeepSeek AI NPC 接口设置</span>
+      <button class="icon-btn" id="btnCloseAiModal">✕</button>
+    </div>
+    <div class="inline-row">
+      <button class="secondary-btn" data-preset="deepseek">⚡ DeepSeek Chat (推荐)</button>
+      <button class="secondary-btn" data-preset="deepseek-r1">🧠 DeepSeek Reasoner</button>
+      <button class="secondary-btn" data-preset="ollama">💻 本地 Ollama</button>
+    </div>
+    <div class="field-row">
+      <label>DeepSeek API Key（仅存本地，若终端已设环境变量 DEEPSEEK_API_KEY 会自动生效）</label>
+      <input type="password" id="aiKeyInput" placeholder="sk-xxxxxxxxxxxxxxxxxxxxxxxx" />
+    </div>
+    <div class="inline-row">
+      <div class="field-row" style="flex:2;">
+        <label>API Endpoint (OpenAI 兼容)</label>
+        <input type="text" id="aiUrlInput" value="https://api.deepseek.com/chat/completions" />
+      </div>
+      <div class="field-row" style="flex:1;">
+        <label>模型名</label>
+        <input type="text" id="aiModelInput" value="deepseek-chat" />
+      </div>
+    </div>
+    <label style="display:flex;align-items:center;gap:8px;font-size:12.5px;color:#d6e0f2;cursor:pointer;">
+      <input type="checkbox" id="chkAutoSyncAnki" checked />
+      对话命中 Anki 词卡后，自动向 AnkiConnect 同步评分为「良好 (Good)」
+    </label>
+    <div class="status-msg" id="aiModalMsg">正在检测代理状态...</div>
+    <div class="inline-row" style="justify-content:space-between;">
+      <button class="secondary-btn" id="btnClearAiKey">清除浏览器 Key</button>
+      <div class="inline-row">
+        <button class="secondary-btn" id="btnTestAi">测试连接</button>
+        <button class="primary-btn" id="btnSaveAi">💾 保存设置</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- AnkiConnect Modal -->
+<div class="modal-backdrop" id="ankiModal">
+  <div class="modal-box">
+    <div class="modal-title">
+      <span>🔌 AnkiConnect 日语牌组联动</span>
+      <button class="icon-btn" id="btnCloseAnkiModal">✕</button>
+    </div>
+    <div class="field-row">
+      <label>AnkiConnect 本地接口地址（保持桌面端 Anki 开启）</label>
+      <div class="inline-row">
+        <input type="text" id="ankiUrlInput" value="http://127.0.0.1:8765" style="flex:1;" />
+        <button class="primary-btn" id="btnTestAnki">连接并读取牌组</button>
+      </div>
+    </div>
+    <div class="status-msg" id="ankiModalMsg">
+      当前使用<strong>内置日语日常场景词库（30 词，涵盖便利店/拉面/纯喫茶/车站/神社/屋台）</strong>。连接 AnkiConnect 后即可直接把你自己的日语牌组融入 6 位东京 NPC 的自由对话！
+    </div>
+    <div id="deckSelectArea" style="display:none;flex-direction:column;gap:9px;">
+      <div class="field-row"><label>选择日语 Anki 牌组</label><select id="ankiDeckSelect"></select></div>
+      <div class="field-row">
+        <label>拉取范围</label>
+        <select id="ankiQueryScope">
+          <option value="due_new">今日到期 + 新卡 (is:due OR is:new)</option>
+          <option value="due">仅今日到期卡片 (is:due)</option>
+          <option value="all">牌组前 60 张</option>
+        </select>
+      </div>
+      <div class="inline-row">
+        <button class="primary-btn" id="btnLoadDeck" style="flex:1;">📥 载入到东京 NPC 对话池</button>
+        <button class="secondary-btn" id="btnUseDemo">切回内置词库</button>
+      </div>
+    </div>
+    <details style="background:rgba(255,255,255,0.03);border:1px solid rgba(255,255,255,0.08);border-radius:12px;padding:9px 11px;">
+      <summary style="cursor:pointer;font-size:12px;font-weight:600;color:#ffdce8;">📖 AnkiConnect 快速配置（插件码 2055492159）</summary>
+      <div style="margin-top:8px;font-size:11.5px;color:#b8c3d9;line-height:1.6;display:flex;flex-direction:column;gap:7px;">
+        <div>在桌面版 Anki 插件配置中将 <code>webCorsOriginList</code> 设为如下并重启 Anki：</div>
+        <div class="code-block" id="corsSnippet">{
+  "webBindAddress": "127.0.0.1",
+  "webBindPort": 8765,
+  "webCorsOriginList": ["http://127.0.0.1:8787", "http://localhost:8787", "*"]
+}</div>
+        <button class="secondary-btn" id="btnCopyCors" style="align-self:flex-start;">📋 复制配置</button>
+      </div>
+    </details>
+    <div class="inline-row" style="justify-content:space-between;border-top:1px solid rgba(255,255,255,0.08);padding-top:10px;">
+      <span style="font-size:11.5px;color:var(--muted);">也可导入本地 JSON / TSV / CSV：</span>
+      <div class="inline-row">
+        <input type="file" id="fileImport" accept=".json,.tsv,.txt,.csv" style="display:none;" />
+        <button class="secondary-btn" id="btnImportFile">📂 导入词表</button>
+        <button class="secondary-btn" id="btnResetDemo">🔄 重置进度</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div id="toast"></div>
+
+<script>
+(() => {
+'use strict';
+
+// ============================================================================
+// 1. PURE TOKYO YOKOCHO DATA: 6 JAPANESE AI NPCs + 30 INTERACTIVE ITEMS + 30 WORDS
+// ============================================================================
+const NPCS = [
+  {
+    id: 'ren', name: '蓮（れん）', role: '純喫茶 琥珀 マスター · 丁寧語', icon: '☕',
+    pos: [-15.2, 0.16, -6.8], faceYaw: 0.15,
+    camPos: [-12.5, 2.05, -2.2], lookAt: [-13.6, 1.55, -6.8],
+    coat: [0.24, 0.16, 0.14], apron: [0.86, 0.78, 0.64], hair: [0.12, 0.10, 0.12],
+    persona: '蓮 (Ren) is the calm, refined master of 純喫茶 琥珀 (a retro Showa kissaten café in Tokyo). He brews siphon coffee, serves classic firm pudding (固めプリン) and melon cream soda, plays jazz vinyl, and speaks gentle, natural polite Japanese (丁寧語).',
+    greeting: 'いらっしゃいませ。雨[あめ]の夜[よる]にようこそ。サイフォン珈琲[こーひー]と固[かた]めプリン、いかがですか？',
+    greetingCn: '欢迎光临，雨夜辛苦了。要不要来一杯虹吸咖啡和招牌昭和硬布丁？',
+    sparks: ['とりあえず、サイフォン珈琲を一杯お願いします。', 'ここは本当に落ち着いた雰囲気ですね。', '固めプリン、すごく美味しそうです！'],
+    keywords: ['珈琲', 'プリン', '落ち着', 'ゆっくり', '香り', 'ひと息', 'ほっと', 'おすすめ']
+  },
+  {
+    id: 'haru', name: 'ハル', role: 'たこ焼き屋台 · 元気な口調', icon: '🐙',
+    pos: [-7.4, 0.16, -6.7], faceYaw: -0.1,
+    camPos: [-4.8, 2.05, -2.2], lookAt: [-6.0, 1.55, -6.7],
+    coat: [0.76, 0.22, 0.18], apron: [0.14, 0.16, 0.24], hair: [0.22, 0.14, 0.10], headband: true,
+    persona: 'ハル (Haru) runs a lively takoyaki & ramune yatai stall beside the canal bridge. Cheerful, warm, talks in friendly casual-polite Tokyo street Japanese about sizzling takoyaki, sauces, rain, and unwinding after work.',
+    greeting: 'へい、いらっしゃい！今[いま]ちょうど焼[や]きたてのたこ焼[や]きが上[あ]がったよ！ソースとマヨ、多[おお]めにする？',
+    greetingCn: '嘿，欢迎光临！刚出炉热乎乎的章鱼烧！酱汁和蛋黄酱要多加点吗？',
+    sparks: ['焼きたてを一つください！マヨネーズ多めで！', '猫舌なので気をつけて食べますね。', '雨の日って屋台が恋しくなりますよね。'],
+    keywords: ['焼きたて', '猫舌', 'お祭り', 'ラムネ', 'お腹', 'ぺこぺこ', '屋台', '熱々']
+  },
+  {
+    id: 'gensan', name: '源さん', role: '灯火ラーメン 大将 · 温かい口調', icon: '🍜',
+    pos: [7.4, 0.16, -6.7], faceYaw: -0.05,
+    camPos: [4.8, 2.05, -2.2], lookAt: [8.8, 1.55, -6.7],
+    coat: [0.14, 0.20, 0.36], apron: [0.92, 0.90, 0.85], hair: [0.36, 0.36, 0.40], headband: true,
+    persona: '源さん (Gen-san) is the warm-hearted veteran master of 灯火ラーメン. Speaks heartfelt everyday Japanese (warm Showa master tone) about noodle firmness (硬め/普通), steaming salt ramen soup, gyoza, and comforting tired folks on rainy nights.',
+    greeting: 'おう、いらっしゃい！雨[あめ]で冷[ひ]えただろ？とりあえず熱々[あつあつ]の塩[しお]ラーメン、麺[めん]の硬[かた]さはどうする？',
+    greetingCn: '哟，欢迎！淋雨冷坏了吧？先来碗滚烫的盐味拉面，面条硬度要哪种？',
+    sparks: ['とりあえず、塩ラーメンを硬めでお願いします！', '冷えた体にスープが染み渡りますね。', 'すごく美味しかったです！ごちそうさまでした！'],
+    keywords: ['とりあえず', '染み渡', 'ごちそう', '硬め', '替え玉', '餃子', 'ラーメン', '味']
+  },
+  {
+    id: 'misaki', name: '美咲（みさき）', role: '24H あかりマート店員 · 敬語', icon: '🏪',
+    pos: [15.4, 0.16, -6.6], faceYaw: -0.15,
+    camPos: [12.4, 2.05, -2.2], lookAt: [16.8, 1.55, -6.6],
+    coat: [0.15, 0.56, 0.44], apron: [0.96, 0.97, 0.98], hair: [0.16, 0.12, 0.12],
+    persona: '美咲 (Misaki) is a bright, helpful clerk at 24H あかりマート (Tokyo convenience store) next to a glowing vending machine. Uses authentic Japanese konbini checkout phrases (お弁当温めますか、レジ袋はご利用ですか、お会計、小銭、ICカード) and chats warmly about snacks and late-night shifts.',
+    greeting: 'いらっしゃいませ！雨[あめ]の中[なか]お疲[つか]れ様[さま]です。お弁当[べんとう]や飲[の]み物[もの]、お会計[かいけい]でしょうか？',
+    greetingCn: '欢迎光临！雨天辛苦啦。便当或饮品现在结账吗？',
+    sparks: ['唐揚げ弁当を温めてもらえますか？', '小銭で払ってもいいですか？レジ袋はいりません。', 'あったかい飲み物を飲むとほっとしますね。'],
+    keywords: ['小銭', 'お釣り', 'レジ袋', '温め', 'お疲れ', 'ほっと', '弁当', 'おにぎり']
+  },
+  {
+    id: 'kenta', name: '健太（けんた）', role: '雨夜駅 駅員 · 丁寧な案内', icon: '🚉',
+    pos: [15.8, 0.16, 6.0], faceYaw: 3.1,
+    camPos: [12.8, 2.05, 1.6], lookAt: [14.6, 1.55, 6.0],
+    coat: [0.14, 0.22, 0.38], apron: [0.22, 0.30, 0.48], hair: [0.12, 0.12, 0.14], cap: true,
+    persona: '健太 (Kenta) is a polite, reassuring Tokyo train station attendant standing near the ticket machine (券売機), IC card gate, and LED departure board at 雨夜駅 (Amayo Station). Helps travelers with train routes, transfers (乗り換え), last train (終電), rain delays (見合わせ), and tickets.',
+    greeting: 'こんばんは、雨夜駅[あまよえき]へようこそ。大雨[おおあめ]で少[すこ]し遅[おく]れていますが、新宿方面[しんじゅくほうめん]の終電[しゅうでん]はまだ間[ま]に合[あ]いますよ。',
+    greetingCn: '晚上好，欢迎来到雨夜站。虽然大雨稍微晚点了，但往新宿方向的末班车还赶得上哦。',
+    sparks: ['新宿までの乗り換えを教えてもらえますか？', '終電に間に合いそうで安心しました！', '大雨で運転を見合わせてはいませんよね？'],
+    keywords: ['終電', '見合わせ', '乗り換え', '切符', '改札', '間に合', '遅れ', '駅']
+  },
+  {
+    id: 'yuki', name: 'ユキ', role: '桜の小社・古書路地 · 優しい丁寧語', icon: '⛩️',
+    pos: [-9.2, 0.16, 6.1], faceYaw: 3.1, umbrella: [0.95, 0.80, 0.86],
+    coat: [0.46, 0.24, 0.38], apron: [0.94, 0.86, 0.90], hair: [0.14, 0.10, 0.14],
+    camPos: [-6.4, 2.05, 1.6], lookAt: [-10.4, 1.55, 6.1],
+    persona: 'ユキ (Yuki) is a gentle booklover tending the secondhand bunko bookstall next to the Sakura Mini-Shrine and black cat Kuro. Speaks warm, evocative Japanese about seasons, rain, sakura petals, nostalgic alleys (懐かしい), wishing ema plaques, and reading.',
+    greeting: 'こんばんは。桜[さくら]の花[はな]びらと雨音[あまおと]、なんだか懐[なつ]かしい夜[よる]ですね。黒猫[くろねこ]のクロにも会[あ]いましたか？',
+    greetingCn: '晚上好。樱花瓣配上雨声，真是令人怀念的夜晚呢。刚才见到黑猫克罗了吗？',
+    sparks: ['この路地、本当に懐かしい雰囲気ですね。', '黒猫のクロ、気まぐれで可愛いですよね。', '古本のページをめくりながら雨音を聞くのが好きです。'],
+    keywords: ['懐かしい', '木漏れ日', '気まぐれ', 'めくる', '願い事', '絵馬', '桜', '猫']
+  }
+];
+const NPC_MAP = Object.fromEntries(NPCS.map(n => [n.id, n]));
+
+// 30 Rich Interactive Japanese World Objects!
+const ITEMS = [
+  // 純喫茶 琥珀 (West-North)
+  { id:'siphon_coffee', name:'サイフォン珈琲[こーひー]', cn:'昭和虹吸黑咖啡', icon:'☕', pos:[-14.4, 1.32, -5.8], r:0.68, pickable:true, sfx:'coffee', note:'深煎[ふかい]りの香[かお]ばしいサイフォン珈琲[こーひー]。' },
+  { id:'pudding', name:'固[かた]めプリン', cn:'焦糖昭和硬布丁', icon:'🍮', pos:[-15.9, 1.32, -5.8], r:0.65, pickable:true, sfx:'paper', note:'ほろ苦[にが]いカラメルが絶品[ぜっぴん]の昭和[しょうわ]プリン！' },
+  { id:'cream_soda', name:'メロンソーダ', cn:'冰淇淋蜜瓜汽水', icon:'🍈', pos:[-13.6, 1.35, -5.85], r:0.65, pickable:true, sfx:'click', note:'宝石[ほうせき]みたいに光[ひか]る純喫茶[じゅんきっさ]定番[ていばん]メロンソーダ。' },
+  { id:'vinyl', name:'レコードプレーヤー', cn:'复古黑胶唱片机', icon:'🎵', pos:[-12.5, 1.25, -6.05], r:0.78, pickable:false, sfx:'music', actionText:'开关爵士乐', note:'ジャズレコードの温[あたた]かい音色[ねいろ]が雨音[あまおと]に溶[と]け込[こ]む。' },
+  { id:'kissaten_menu', name:'喫茶[きっさ]メニュー', cn:'纯喫茶木框菜单', icon:'📋', pos:[-16.8, 1.55, -5.75], r:0.82, pickable:false, sfx:'paper', actionText:'查看菜单', note:'サイフォン珈琲 ¥550 · 固めプリン ¥480 · メロンソーダ ¥600' },
+  { id:'newspaper', name:'夕刊[ゆうかん]', cn:'东京晚报', icon:'📰', pos:[-13.2, 1.04, -4.2], r:0.65, pickable:true, sfx:'paper', note:'見出[みだ]し：「今夜[こんや]の雨[あめ]は明[あ]け方[がた]には上[あ]がる見込[みこ]み」' },
+
+  // たこ焼き屋台 & 丸型ポスト (Center-West-North)
+  { id:'takoyaki', name:'焼[や]きたてたこ焼[や]き', cn:'现烤章鱼烧', icon:'🐙', pos:[-7.9, 1.32, -5.8], r:0.7, pickable:true, sfx:'coffee', note:'外[そと]はカリッ、中[なか]はトロッ！鰹節[かつおぶし]が踊[おど]っている。' },
+  { id:'ramune', name:'冷[つめ]たいラムネ', cn:'冰镇波子汽水', icon:'🍾', pos:[-6.6, 1.34, -5.8], r:0.65, pickable:true, sfx:'coin', note:'ビー玉[だま]がカランと鳴[な]る懐[なつ]かしのラムネ。' },
+  { id:'postbox', name:'丸型[まるがた]ポスト', cn:'昭和红色圆邮筒', icon:'📮', pos:[-4.6, 1.05, -5.4], r:0.85, pickable:false, sfx:'coin', actionText:'投递明信片', note:'昔[むかし]ながらの赤[あか]い丸型[まるがた]ポスト。拿着绘叶书可以投递！' },
+  { id:'bicycle', name:'ママチャリ・自転車[じてんしゃ]', cn:'街角停放的自行车', icon:'🚲', pos:[-10.4, 0.95, -5.4], r:0.85, pickable:false, sfx:'bell', actionText:'按响车铃', note:'チリンチリン♪ 雨粒[あまつぶ]がサドルに光[ひか]っている。' },
+
+  // 灯火石桥 公告板
+  { id:'notice_board', name:'町内[ちょうない]掲示板[けいじばん]', cn:'商店街町内公告板', icon:'📌', pos:[-2.6, 1.55, -3.5], r:0.95, pickable:false, sfx:'paper', actionText:'看街区动态', note:'商店街[しょうてんがい]お知[し]らせ：「今夜[こんや]も24Hあかりマート営業中[えいぎょうちゅう]！」' },
+
+  // 灯火ラーメン (Center-East-North)
+  { id:'ramen_bowl', name:'塩[しお]ラーメン', cn:'招牌盐味拉面', icon:'🍜', pos:[6.8, 1.32, -5.8], r:0.72, pickable:true, sfx:'coffee', note:'透[す]き通[とお]る黄金[こがね]スープの熱々[あつあつ]塩[しお]ラーメン！' },
+  { id:'gyoza', name:'焼[や]き餃子[ぎょうざ]', cn:'香脆日式煎饺', icon:'🥟', pos:[8.2, 1.32, -5.8], r:0.68, pickable:true, sfx:'paper', note:'パリッと焼[や]き上[あ]げた熱々[あつあつ]餃子[ぎょうざ]。' },
+  { id:'ramen_menu', name:'品書[しなが]き', cn:'拉面屋木牌菜单', icon:'🪵', pos:[9.5, 1.75, -6.1], r:0.82, pickable:false, sfx:'click', actionText:'看菜单', note:'塩ラーメン ¥850 · 味噌 ¥900 · 焼き餃子 ¥400 · 替え玉 ¥150' },
+  { id:'hojicha', name:'熱[あつ]いほうじ茶[ちゃ]', cn:'热焙茶', icon:'🍵', pos:[5.9, 1.32, -5.8], r:0.62, pickable:true, sfx:'coffee', note:'香[かお]ばしくてほっとするほうじ茶[ちゃ]。' },
+
+  // 24H あかりマート コンビニ & 自販機 (East-North)
+  { id:'onigiri', name:'鮭[さけ]おにぎり', cn:'三文鱼饭团', icon:'🍙', pos:[13.3, 1.25, -5.52], r:0.68, pickable:true, sfx:'paper', note:'海苔[のり]パリパリの鮭[さけ]おにぎり。拿去收银台找美咲结账吧！' },
+  { id:'bento', name:'唐揚[からあ]げ弁当[べんとう]', cn:'炸鸡便当', icon:'🍱', pos:[14.25, 1.25, -5.52], r:0.72, pickable:true, sfx:'paper', note:'ジューシーな唐揚[からあ]げ弁当[べんとう]。先用旁边微波炉加热再结账！' },
+  { id:'melonpan', name:'メロンパン', cn:'酥皮菠萝包', icon:'🥖', pos:[12.45, 1.25, -5.52], r:0.65, pickable:true, sfx:'paper', note:'外[そと]サクサク、中[なか]ふわふわのメロンパン。' },
+  { id:'microwave', name:'電子[でんし]レンジ', cn:'便利店微波炉', icon:'📦', pos:[16.7, 1.4, -5.85], r:0.85, pickable:false, sfx:'microwave', actionText:'加热便当', note:'チン！便当加热完成！' },
+  { id:'register', name:'レジ・お会計[かいけい]', cn:'便利店收银台', icon:'🧾', pos:[15.5, 1.25, -5.65], r:0.82, pickable:false, sfx:'coin', actionText:'找美咲结账', note:'前往和美咲用日语结账！' },
+  { id:'vending', name:'自動販売機[じどうはんばいき]', cn:'深夜发光自贩机', icon:'🥤', pos:[19.0, 1.55, -5.95], r:1.05, pickable:false, sfx:'coin', actionText:'投币买热饮', note:'ガタン！自贩机掉出一罐滚烫的「あったかコーンポタージュ」！' },
+
+  // 雨夜駅 (East-South)
+  { id:'ticket_machine', name:'券売機[けんばいき]', cn:'电车自动售票机', icon:'🎫', pos:[18.4, 1.5, 6.2], r:0.95, pickable:false, sfx:'coin', actionText:'购买电车票', note:'ピッ！已购买「新宿行[しんじゅくゆ]き切符[きっぷ]（新宿方向电车票）」！' },
+  { id:'ic_gate', name:'自動[じどう]改札[かいさつ]', cn:'IC卡自动检票闸机', icon:'🚃', pos:[13.2, 1.1, 6.1], r:0.9, pickable:false, sfx:'coin', actionText:'刷交通卡', note:'ピピッ！Suica 残高[ざんだか] ¥1,420 — 可以顺利进站乘车！' },
+  { id:'departure_board', name:'発車標[はっしゃひょう]', cn:'LED 电车发车屏', icon:'🚉', pos:[15.8, 2.25, 6.6], r:1.0, pickable:false, sfx:'click', actionText:'查末班车', note:'23:48 各停 新宿行き（5分遅れ） · 23:55 終電 渋谷行き' },
+  { id:'umbrella_stand', name:'ビニール傘[がさ]', cn:'透明塑料伞', icon:'☂️', pos:[11.4, 0.95, 5.8], r:0.75, pickable:true, sfx:'paper', note:'東京[とうきょう]の雨[あめ]の定番[ていばん]、透明[とうめい]なビニール傘[がさ]。' },
+
+  // 桜の小社 & 古書路地 (West-South)
+  { id:'shrine_bell', name:'鈴緒[すずお]・本坪鈴[ほんつぼすず]', cn:'神社祈愿铃', icon:'🔔', pos:[-12.2, 1.98, 5.90], r:0.95, pickable:false, sfx:'bell', actionText:'摇响祈愿铃', note:'カランカラン…清脆的铃声在樱花树下回荡。' },
+  { id:'ema_rack', name:'絵馬掛[えまか]け', cn:'绘马许愿架', icon:'🪵', pos:[-14.6, 1.35, 6.2], r:0.88, pickable:false, sfx:'paper', actionText:'阅读绘马', note:'絵馬[えま]：「毎日[まいにち]の日本語[にほんご]がもっと自然[しぜん]になりますように」' },
+  { id:'black_cat', name:'黒猫[くろねこ]クロ', cn:'巷口黑猫 Kuro', icon:'🐈‍⬛', pos:[-6.4, 1.05, 5.7], r:0.88, pickable:false, sfx:'cat', actionText:'摸摸黑猫', note:'にゃあ〜♪ 黒猫[くろねこ]クロ开心地眯起了金黄色眼睛！' },
+  { id:'bunko_book', name:'古本[ふるほん]・文庫本[ぶんこぼん]', cn:'泛黄日文文库本', icon:'📚', pos:[-7.6, 1.25, 6.1], r:0.78, pickable:true, sfx:'paper', note:'雨[あめ]の匂[にお]いがする古[ふる]い短編集[たんぺんしゅう]。可以带给ユキ聊聊。' },
+  { id:'ehagaki', name:'桜[さくら]の絵葉書[えはがき]', cn:'樱花夜色明信片', icon:'✉️', pos:[-8.4, 1.25, 6.0], r:0.7, pickable:true, sfx:'paper', note:'雨夜[あまよ]の桜[さくら]を描[えが]いた絵葉書[えはがき]。可以拿到对面红邮筒投递！' }
+];
+
+// 30 Practical Everyday Japanese Anki Pool (JLPT N4–N2 Life Expressions)
+const DEMO_CARDS = [
+  { id:'ja-1',  front:'とりあえず', meaning:'先……吧；姑且', sub:'副詞' },
+  { id:'ja-2',  front:'染[し]み渡[わた]る', meaning:'（暖意/感动）沁入全身', sub:'動五' },
+  { id:'ja-3',  front:'ごちそうさまでした', meaning:'多谢款待（饭后）', sub:'挨拶' },
+  { id:'ja-4',  front:'硬[かた]め', meaning:'（拉面）偏硬一点', sub:'注文表現' },
+  { id:'ja-5',  front:'替[か]え玉[だま]', meaning:'（拉面）加一份面', sub:'名詞' },
+  { id:'ja-6',  front:'ほっとする', meaning:'松一口气、感到安心', sub:'動サ変' },
+  { id:'ja-7',  front:'小銭[こぜに]', meaning:'零钱、硬币', sub:'名詞' },
+  { id:'ja-8',  front:'お釣[つ]り', meaning:'找零', sub:'名詞' },
+  { id:'ja-9',  front:'レジ袋[ぶくろ]', meaning:'收银台购物袋', sub:'名詞' },
+  { id:'ja-10', front:'温[あたた]める', meaning:'加热（便当/饮品）', sub:'動下一' },
+  { id:'ja-11', front:'お疲[つか]れ様[さま]', meaning:'辛苦了', sub:'挨拶' },
+  { id:'ja-12', front:'終電[しゅうでん]', meaning:'末班电车', sub:'名詞' },
+  { id:'ja-13', front:'見合[みあ]わせる', meaning:'暂缓、暂停（运行）', sub:'動下一' },
+  { id:'ja-14', front:'乗[の]り換[か]え', meaning:'换乘、转车', sub:'名詞' },
+  { id:'ja-15', front:'間[ま]に合[あ]う', meaning:'来得及、赶得上', sub:'慣用句' },
+  { id:'ja-16', front:'改札[かいさつ]', meaning:'检票口、闸机', sub:'名詞' },
+  { id:'ja-17', front:'落[お]ち着[つ]く', meaning:'令人静心、沉静舒适', sub:'動五' },
+  { id:'ja-18', front:'ひと息[いき]つく', meaning:'喘口气、歇一会儿', sub:'慣用句' },
+  { id:'ja-19', front:'香[かお]ばしい', meaning:'焦香扑鼻的（咖啡/茶）', sub:'形い' },
+  { id:'ja-20', front:'おすすめ', meaning:'推荐、招牌', sub:'名詞' },
+  { id:'ja-21', front:'焼[や]きたて', meaning:'刚烤好、刚出炉的', sub:'名詞/の' },
+  { id:'ja-22', front:'猫舌[ねこじた]', meaning:'怕烫嘴、吃不了太烫的', sub:'名詞' },
+  { id:'ja-23', front:'ぺこぺこ', meaning:'饿得前胸贴后背', sub:'副詞' },
+  { id:'ja-24', front:'恋[こい]しい', meaning:'怀念、渴望（吃/见到）', sub:'形い' },
+  { id:'ja-25', front:'懐[なつ]かしい', meaning:'令人怀念的', sub:'形い' },
+  { id:'ja-26', front:'木漏[こも]れ日[び]', meaning:'透过树叶缝隙的阳光', sub:'名詞' },
+  { id:'ja-27', front:'気[き]まぐれ', meaning:'随性善变、心血来潮', sub:'形動' },
+  { id:'ja-28', front:'めくる', meaning:'翻开（书页/日历）', sub:'動五' },
+  { id:'ja-29', front:'願[ねが]い事[ごと]', meaning:'心愿、愿望', sub:'名詞' },
+  { id:'ja-30', front:'せっかく', meaning:'难得、好不容易', sub:'副詞' }
+];
+
+const DAILY_MISSIONS = [
+  { id:'m_bento', icon:'🍱', text:'去便利店拿炸鸡便当加热，并和美咲结账', done:false, goto:[12.6, 2.05, -2.0], look:[15.6, 1.55, -6.5] },
+  { id:'m_vending', icon:'🥤', text:'在深夜自贩机投币买一罐热玉米浓汤', done:false, goto:[17.2, 2.0, -2.0], look:[19.0, 1.55, -5.9] },
+  { id:'m_kissaten', icon:'🍮', text:'在昭和純喫茶「琥珀」点咖啡和硬布丁', done:false, goto:[-12.5, 2.05, -2.0], look:[-15.2, 1.55, -6.6] },
+  { id:'m_station', icon:'🎫', text:'去雨夜站售票机买票并向健太问末班车', done:false, goto:[13.0, 2.05, 1.8], look:[16.2, 1.6, 6.2] },
+  { id:'m_cat', icon:'🐈‍⬛', text:'去樱花小社摇祈愿铃、摸黑猫并和ユキ聊天', done:false, goto:[-7.0, 2.05, 1.8], look:[-10.2, 1.6, 6.2] }
+];
+
+// ============================================================================
+// 2. PROCEDURAL 1024x1024 JAPANESE SIGNAGE & SURFACE TEXTURE ATLAS (0 KB PNG!)
+// ============================================================================
+function createJapaneseAtlasTexture(gl) {
+  const S = 1024, T = 256;
+  const cv = document.createElement('canvas');
+  cv.width = S; cv.height = S;
+  const c = cv.getContext('2d');
+  c.fillStyle = '#12151f'; c.fillRect(0, 0, S, S);
+
+  const tile = (col, row, fn) => {
+    c.save(); c.translate(col * T, row * T);
+    c.beginPath(); c.rect(0, 0, T, T); c.clip();
+    fn(c, T);
+    c.restore();
+  };
+
+  // (0,0) Vertical Neon Sign: 灯火ラーメン
+  tile(0, 0, (g, s) => {
+    const gr = g.createLinearGradient(0,0,s,s);
+    gr.addColorStop(0,'#9e1812'); gr.addColorStop(1,'#4d0a08');
+    g.fillStyle = gr; g.fillRect(0,0,s,s);
+    g.strokeStyle = '#ffbe6b'; g.lineWidth = 10; g.strokeRect(12,12,s-24,s-24);
+    g.fillStyle = '#fff3d6'; g.textAlign = 'center'; g.textBaseline = 'middle';
+    g.font = 'bold 42px "Hiragino Sans","Noto Sans JP",sans-serif';
+    ['灯','火','ラ','ー','メ','ン'].forEach((ch,i) => g.fillText(ch, s/2, 34 + i*37));
+  });
+
+  // (1,0) Vertical Retro Sign: 純喫茶 琥珀
+  tile(1, 0, (g, s) => {
+    g.fillStyle = '#172c26'; g.fillRect(0,0,s,s);
+    g.strokeStyle = '#f2b866'; g.lineWidth = 10; g.strokeRect(12,12,s-24,s-24);
+    g.strokeStyle = 'rgba(242,184,102,0.4)'; g.lineWidth = 3; g.strokeRect(24,24,s-48,s-48);
+    g.fillStyle = '#ffe6b8'; g.textAlign = 'center'; g.textBaseline = 'middle';
+    g.font = 'bold 40px "Hiragino Mincho ProN","Noto Serif JP",serif';
+    ['純','喫','茶','琥','珀'].forEach((ch,i) => g.fillText(ch, s/2, 44 + i*42));
+  });
+
+  // (2,0) 24H Konbini Fascia: あかりマート (compensated for wide fascia aspect!)
+  tile(2, 0, (g, s) => {
+    g.fillStyle = '#f6f8fb'; g.fillRect(0,0,s,s);
+    g.fillStyle = '#0ea567'; g.fillRect(0,0,s,42);
+    g.fillStyle = '#f97316'; g.fillRect(0,s-40,s,40);
+    g.fillStyle = '#0c8452'; g.fillRect(0,42,s,12);
+    g.save();
+    g.translate(s/2, s/2);
+    g.scale(0.32, 1.0);
+    g.fillStyle = '#112233'; g.textAlign = 'center'; g.textBaseline = 'middle';
+    g.font = '900 84px "Hiragino Sans","Noto Sans JP",sans-serif';
+    g.fillText('24H あかりマート', 0, -18);
+    g.fillStyle = '#ea580c'; g.font = 'bold 42px sans-serif';
+    g.fillText('OPEN 24 HOURS · 弁当 · 酒 · たばこ', 0, 52);
+    g.restore();
+  });
+
+  // (3,0) Vertical Stall Sign: たこ焼き 屋台
+  tile(3, 0, (g, s) => {
+    g.fillStyle = '#f8e6c8'; g.fillRect(0,0,s,s);
+    g.strokeStyle = '#c8281c'; g.lineWidth = 14; g.strokeRect(10,10,s-20,s-20);
+    g.fillStyle = '#b91c1c'; g.textAlign = 'center'; g.textBaseline = 'middle';
+    g.font = '900 46px "Hiragino Sans","Noto Sans JP",sans-serif';
+    ['た','こ','焼','き'].forEach((ch,i) => g.fillText(ch, s/2, 48 + i*54));
+  });
+
+  // (0,1) Indigo Noren Curtain: らーめん
+  tile(0, 1, (g, s) => {
+    g.fillStyle = '#152347'; g.fillRect(0,0,s,s);
+    g.strokeStyle = 'rgba(255,255,255,0.08)'; g.lineWidth = 2;
+    for (let y=8;y<s;y+=10) { g.beginPath(); g.moveTo(0,y); g.lineTo(s,y); g.stroke(); }
+    g.strokeStyle = '#eef4ff'; g.lineWidth = 5; g.beginPath(); g.arc(s/2, s/2, 74, 0, Math.PI*2); g.stroke();
+    g.fillStyle = '#fffaf0'; g.textAlign = 'center'; g.textBaseline = 'middle';
+    g.font = 'bold 54px "Hiragino Mincho ProN",serif';
+    g.fillText('麺', s/2, s/2 + 2);
+  });
+
+  // (1,1) Authentic Japanese Vending Machine (自販機)
+  tile(1, 1, (g, s) => {
+    g.fillStyle = '#d9f4ff'; g.fillRect(0,0,s,s);
+    const cols = ['#ef4444','#22c55e','#f59e0b','#3b82f6','#ec4899','#14b8a6','#eab308'];
+    for (let row=0; row<3; row++) {
+      const y = 14 + row * 78;
+      g.fillStyle = '#eefaff'; g.fillRect(10, y, s-20, 52);
+      for (let i=0; i<6; i++) {
+        g.fillStyle = cols[(row*3+i)%cols.length];
+        g.fillRect(20 + i*37, y + 10, 24, 38);
+        g.fillStyle = 'rgba(255,255,255,0.45)';
+        g.fillRect(24 + i*37, y + 14, 6, 26);
+      }
+      // Red HOT (あったか〜い) on bottom row, Blue COLD (つめた〜い) on top 2 rows!
+      g.fillStyle = row === 2 ? '#e11d48' : '#0284c7';
+      g.fillRect(10, y + 54, s-20, 18);
+      g.fillStyle = '#ffffff'; g.font = 'bold 12px sans-serif'; g.textAlign = 'center';
+      g.fillText(row === 2 ? 'あったか〜い  ¥130   ¥140   ¥150' : 'つめた〜い  ¥130   ¥150   ¥160', s/2, y + 67);
+    }
+  });
+
+  // (2,1) LED Station Departure Board (発車標)
+  tile(2, 1, (g, s) => {
+    g.fillStyle = '#090c10'; g.fillRect(0,0,s,s);
+    g.strokeStyle = '#334155'; g.lineWidth = 8; g.strokeRect(4,4,s-8,s-8);
+    g.fillStyle = '#1e293b'; g.fillRect(12, 14, s-24, 34);
+    g.fillStyle = '#e2e8f0'; g.font = 'bold 18px sans-serif'; g.textAlign = 'left';
+    g.fillText('1番線  新宿・渋谷方面', 22, 37);
+    g.fillStyle = '#4ade80'; g.font = 'bold 26px monospace';
+    g.fillText('各停  23:48  新宿', 20, 96);
+    g.fillStyle = '#fb923c'; g.font = 'bold 24px monospace';
+    g.fillText('終電  23:55  渋谷', 20, 152);
+    g.fillStyle = '#f87171'; g.font = 'bold 19px sans-serif';
+    g.fillText('※ 大雨のため約5分遅れ', 20, 212);
+  });
+
+  // (3,1) JR-Style Station Name Sign (雨夜駅)
+  tile(3, 1, (g, s) => {
+    g.fillStyle = '#f8fafc'; g.fillRect(0,0,s,s);
+    g.fillStyle = '#16a34a'; g.fillRect(0, s/2 - 14, s, 28);
+    g.fillStyle = '#0f172a'; g.textAlign = 'center'; g.textBaseline = 'middle';
+    g.font = '900 54px "Hiragino Sans","Noto Sans JP",sans-serif';
+    g.fillText('雨 夜', s/2, 66);
+    g.font = 'bold 22px sans-serif'; g.fillStyle = '#ffffff';
+    g.fillText('あまよ   Amayo', s/2, s/2 + 1);
+    g.fillStyle = '#334155'; g.font = 'bold 18px sans-serif';
+    g.fillText('◀ 桜坂        新宿 ▶', s/2, 198);
+  });
+
+  // (0,2) Wooden Ramen Menu (品書き)
+  tile(0, 2, (g, s) => {
+    g.fillStyle = '#5c3d22'; g.fillRect(0,0,s,s);
+    const items = ['塩ラーメン','味噌ラーメン','焼き餃子','替え玉'];
+    for (let i=0;i<4;i++) {
+      const x = 14 + i*60;
+      g.fillStyle = '#e7c998'; g.fillRect(x, 16, 48, s-32);
+      g.strokeStyle = '#3a2410'; g.lineWidth = 3; g.strokeRect(x, 16, 48, s-32);
+      g.fillStyle = '#1f140b'; g.font = 'bold 22px "Hiragino Mincho ProN",serif'; g.textAlign = 'center';
+      [...items[i]].forEach((ch,j) => g.fillText(ch, x+24, 46 + j*34));
+    }
+  });
+
+  // (1,2) Retro Kissaten Menu Board
+  tile(1, 2, (g, s) => {
+    g.fillStyle = '#17231e'; g.fillRect(0,0,s,s);
+    g.strokeStyle = '#c89b54'; g.lineWidth = 8; g.strokeRect(10,10,s-20,s-20);
+    g.fillStyle = '#ffe7ba'; g.textAlign = 'center'; g.font = 'bold 24px serif';
+    g.fillText('— 純喫茶 琥珀 —', s/2, 46);
+    g.textAlign = 'left'; g.font = '20px sans-serif'; g.fillStyle = '#f4efe6';
+    g.fillText('サイフォン珈琲  ¥550', 26, 98);
+    g.fillText('固めプリン      ¥480', 26, 140);
+    g.fillText('メロンソーダ    ¥600', 26, 182);
+    g.fillText('ナポリタン      ¥850', 26, 224);
+  });
+
+  // (2,2) Warm Shoji / Wooden Lattice Window
+  tile(2, 2, (g, s) => {
+    const gr = g.createLinearGradient(0,0,0,s);
+    gr.addColorStop(0,'#ffb866'); gr.addColorStop(0.6,'#ffe1a6'); gr.addColorStop(1,'#f29b4b');
+    g.fillStyle = gr; g.fillRect(0,0,s,s);
+    g.fillStyle = '#241812';
+    for (let x=0;x<=s;x+=64) g.fillRect(x-5,0,10,s);
+    for (let y=0;y<=s;y+=64) g.fillRect(0,y-5,s,10);
+  });
+
+  // (3,2) Ema Wishing Rack / Notice Board
+  tile(3, 2, (g, s) => {
+    g.fillStyle = '#4c321c'; g.fillRect(0,0,s,s);
+    g.fillStyle = '#f3e3c3'; g.fillRect(14, 16, s-28, s-32);
+    g.fillStyle = '#9e221b'; g.font = 'bold 24px serif'; g.textAlign = 'center';
+    g.fillText('灯火横丁 掲示板', s/2, 54);
+    g.fillStyle = '#29221c'; g.font = '18px sans-serif';
+    g.fillText('・あかりマート 24H営業', s/2, 108);
+    g.fillText('・灯火ラーメン 深夜2時迄', s/2, 148);
+    g.fillText('・雨夜駅 終電 23:55', s/2, 188);
+    g.fillStyle = '#c2410c'; g.fillText('桜の小社 夜間参拝歓迎', s/2, 224);
+  });
+
+  // (0,3) Train Ticket Machine Screen (券売機)
+  tile(0, 3, (g, s) => {
+    g.fillStyle = '#e0f2fe'; g.fillRect(0,0,s,s);
+    g.fillStyle = '#0369a1'; g.fillRect(0,0,s,48);
+    g.fillStyle = '#ffffff'; g.font = 'bold 24px sans-serif'; g.textAlign = 'center';
+    g.fillText('きっぷ · ICチャージ', s/2, 32);
+    const fares = ['¥150','¥210','¥260','¥320','¥410','¥520'];
+    for (let i=0;i<6;i++) {
+      const bx = 22 + (i%3)*74, by = 74 + Math.floor(i/3)*74;
+      g.fillStyle = '#0284c7'; g.fillRect(bx, by, 62, 54);
+      g.fillStyle = '#fff'; g.font = 'bold 19px sans-serif'; g.fillText(fares[i], bx+31, by+34);
+    }
+  });
+
+  // (1,3) Vintage Bookstall Sign: 古書・猫の路地
+  tile(1, 3, (g, s) => {
+    g.fillStyle = '#f4ebd9'; g.fillRect(0,0,s,s);
+    g.strokeStyle = '#3d2b1f'; g.lineWidth = 10; g.strokeRect(10,10,s-20,s-20);
+    g.fillStyle = '#2b1d14'; g.textAlign = 'center'; g.font = 'bold 34px serif';
+    g.fillText('古書', s/2, 68);
+    g.font = 'bold 42px serif'; g.fillText('猫の路地', s/2, 136);
+    g.fillStyle = '#8b2635'; g.font = '20px sans-serif'; g.fillText('文庫・詩集・絵葉書', s/2, 200);
+  });
+
+  // (2,3) Japanese Crosswalk Paint on Dark Wet Asphalt
+  tile(2, 3, (g, s) => {
+    g.fillStyle = '#12151e'; g.fillRect(0,0,s,s);
+    g.fillStyle = 'rgba(232,238,248,0.86)';
+    for (let x=16; x<s-16; x+=48) g.fillRect(x, 18, 26, s-36);
+  });
+
+  // (3,3) Red Chochin Lantern Texture
+  tile(3, 3, (g, s) => {
+    const gr = g.createLinearGradient(0,0,0,s);
+    gr.addColorStop(0,'#d9261c'); gr.addColorStop(0.5,'#ff5a2f'); gr.addColorStop(1,'#c81e16');
+    g.fillStyle = gr; g.fillRect(0,0,s,s);
+    g.fillStyle = 'rgba(20,8,5,0.45)';
+    for (let y=24;y<s;y+=32) g.fillRect(0,y,s,4);
+    g.fillStyle = '#1a0a06'; g.textAlign = 'center'; g.textBaseline = 'middle';
+    g.font = '900 84px serif'; g.fillText('酒', s/2, s/2);
+  });
+
+  const tex = gl.createTexture();
+  gl.bindTexture(gl.TEXTURE_2D, tex);
+  gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, cv);
+  gl.generateMipmap(gl.TEXTURE_2D);
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR);
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+  return tex;
+}
+
+// ============================================================================
+// 3. PROCEDURAL WEB AUDIO ENGINE (Tokyo Rain, Jazz Vinyl, Foley, Japanese TTS)
+// ============================================================================
+class SoundEngine {
+  constructor() {
+    this.ctx = null; this.enabled = true; this.started = false;
+    this.master = null; this.rainGain = null; this.rainFilter = null;
+    this.vinylOn = false; this.vinylTimer = null; this.vinylStep = 0;
+  }
+  init() {
+    if (this.started) { if (this.ctx?.state === 'suspended') this.ctx.resume(); return; }
+    const AC = window.AudioContext || window.webkitAudioContext;
+    if (!AC) return;
+    this.ctx = new AC();
+    this.master = this.ctx.createGain();
+    this.master.gain.value = this.enabled ? 0.85 : 0;
+    this.master.connect(this.ctx.destination);
+    const sr = this.ctx.sampleRate, len = sr * 3, buf = this.ctx.createBuffer(2, len, sr);
+    for (let ch=0; ch<2; ch++) {
+      const d = buf.getChannelData(ch); let b0=0,b1=0,b2=0;
+      for (let i=0;i<len;i++) {
+        const w = Math.random()*2-1;
+        b0 = 0.996*b0+w*0.045; b1 = 0.96*b1+w*0.08; b2 = 0.72*b2+w*0.14;
+        d[i] = (b0*0.55+b1*0.35+b2*0.25)*0.42;
+      }
+    }
+    const src = this.ctx.createBufferSource(); src.buffer = buf; src.loop = true;
+    this.rainFilter = this.ctx.createBiquadFilter(); this.rainFilter.type = 'lowpass'; this.rainFilter.frequency.value = 1280;
+    this.rainGain = this.ctx.createGain(); this.rainGain.gain.value = 0.22;
+    src.connect(this.rainFilter); this.rainFilter.connect(this.rainGain); this.rainGain.connect(this.master);
+    src.start(); this.started = true;
+  }
+  setEnabled(f) { this.enabled = f; if (this.master && this.ctx) this.master.gain.setTargetAtTime(f ? 0.85 : 0, this.ctx.currentTime, 0.08); }
+  setAwakening(t) {
+    if (!this.rainGain || !this.ctx) return;
+    this.rainGain.gain.setTargetAtTime(0.22*(1-t*0.72)+0.02, this.ctx.currentTime, 0.4);
+    this.rainFilter.frequency.setTargetAtTime(1320 - t*580, this.ctx.currentTime, 0.4);
+  }
+  tone(freq, dur=0.35, vol=0.1, type='sine', delay=0, slideTo=null) {
+    if (!this.enabled) return; this.init(); if (!this.ctx) return;
+    const now = this.ctx.currentTime + delay, osc = this.ctx.createOscillator(), g = this.ctx.createGain();
+    osc.type = type; osc.frequency.setValueAtTime(freq, now);
+    if (slideTo) osc.frequency.exponentialRampToValueAtTime(slideTo, now + dur);
+    g.gain.setValueAtTime(0.0001, now); g.gain.exponentialRampToValueAtTime(vol, now + 0.015); g.gain.exponentialRampToValueAtTime(0.0001, now + dur);
+    osc.connect(g); g.connect(this.master); osc.start(now); osc.stop(now + dur + 0.04);
+  }
+  playSfx(k) {
+    if (!this.enabled) return; this.init();
+    if (k==='coin') { this.tone(1318,0.12,0.09,'sine',0); this.tone(1760,0.24,0.09,'sine',0.08); }
+    else if (k==='bell') { this.tone(880,0.9,0.1,'sine',0); this.tone(1320,0.7,0.06,'triangle',0.02); this.tone(1760,0.5,0.04,'sine',0.05); }
+    else if (k==='cat') { this.tone(620,0.32,0.08,'triangle',0,860); this.tone(840,0.28,0.06,'sine',0.18,520); }
+    else if (k==='microwave') { this.tone(1046.5,0.45,0.1,'sine',0); this.tone(1046.5,0.55,0.09,'sine',0.28); }
+    else if (k==='coffee') { this.tone(240,0.25,0.05,'triangle',0,180); this.tone(520,0.18,0.05,'sine',0.08); }
+    else if (k==='paper') { this.tone(360,0.09,0.045,'triangle',0,480); }
+    else if (k==='music') { this.toggleVinyl(); }
+    else { this.tone(587.3,0.16,0.06,'sine',0); }
+  }
+  toggleVinyl() {
+    this.vinylOn = !this.vinylOn;
+    if (this.vinylTimer) { clearInterval(this.vinylTimer); this.vinylTimer = null; }
+    if (this.vinylOn) {
+      const chs = [[261.6,329.6,392,493.9],[220,261.6,329.6,392],[174.6,220,261.6,329.6],[196,246.9,293.7,349.2]];
+      const play = () => { if (!this.vinylOn) return; chs[this.vinylStep++%chs.length].forEach((f,i)=>this.tone(f,2.3,0.026,'sine',i*0.06)); };
+      play(); this.vinylTimer = setInterval(play, 2600);
+    }
+  }
+  playMastered() { [523.25,659.25,783.99,1046.5].forEach((f,i)=>this.tone(f,0.65,0.085,'sine',i*0.07)); }
+  playStep() { if (this.started && this.enabled) this.tone(125+Math.random()*40, 0.055, 0.024, 'triangle', 0); }
+  speak(text, rate=0.95) {
+    if (!text || !('speechSynthesis' in window)) return;
+    const clean = stripForSpeech(text); if (!clean) return;
+    window.speechSynthesis.cancel();
+    const u = new SpeechSynthesisUtterance(clean); u.lang = 'ja-JP'; u.rate = rate;
+    const vs = window.speechSynthesis.getVoices();
+    const pref = vs.find(v => v.lang.toLowerCase().startsWith('ja') && /natural|kyoko|otoya|o-ren|google/i.test(v.name))
+              || vs.find(v => v.lang.toLowerCase().startsWith('ja'));
+    if (pref) u.voice = pref;
+    window.speechSynthesis.speak(u);
+  }
+}
+const sound = new SoundEngine();
+
+// ============================================================================
+// 4. FURIGANA / ANKI / DEEPSEEK CLIENTS
+// ============================================================================
+function esc(s) { return String(s||'').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])); }
+function renderRuby(text) {
+  return esc(text)
+    .replace(/([\u30a0-\u30ffー]+)\[[^\]]+\]/g, '$1')
+    .replace(/([\u4e00-\u9fff々〆ヶ]+)\[([^\]]+)\]/g, '<ruby>$1<rt>$2</rt></ruby>')
+    .replace(/([\u4e00-\u9fff々〆ヶ][\u4e00-\u9fff々〆ヶ\u3040-\u309f]{0,4})\[([^\]]+)\]/g, '<ruby>$1<rt>$2</rt></ruby>')
+    .replace(/\[([^\]]+)\]/g, '');
+}
+function stripForSpeech(text) {
+  return String(text||'').replace(/\[sound:[^\]]+\]/g,' ').replace(/<rt>.*?<\/rt>/gi,'').replace(/<[^>]+>/g,' ')
+    .replace(/\[[^\]]+\]/g,'').replace(/\s+/g,' ').trim();
+}
+function stripPlain(text) { return String(text||'').replace(/\[[^\]]+\]/g,'').trim(); }
+
+class AnkiClient {
+  constructor() { this.url = localStorage.getItem('loci_anki_url') || 'http://127.0.0.1:8765'; }
+  async invoke(action, params={}) {
+    const r = await fetch(this.url, { method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify({action, version:6, params}) });
+    if (!r.ok) throw new Error(`HTTP ${r.status}`);
+    const d = await r.json(); if (d.error) throw new Error(d.error); return d.result;
+  }
+  async listDecks(url) { this.url = url.trim().replace(/\/$/,''); localStorage.setItem('loci_anki_url', this.url); return this.invoke('deckNames'); }
+  async loadDeck(deckName, scope='due_new') {
+    const q = `deck:"${deckName.replace(/"/g,'\\"')}"` + (scope==='due_new'?' (is:due OR is:new)':scope==='due'?' is:due':'');
+    const ids = (await this.invoke('findCards', { query: q })).slice(0, 60);
+    if (!ids.length) return [];
+    const infos = await this.invoke('cardsInfo', { cards: ids });
+    const strip = h => { const d=document.createElement('div'); d.innerHTML=String(h||'').replace(/<style[\s\S]*?<\/style>/gi,'').replace(/\[sound:[^\]]+\]/g,''); return (d.textContent||'').replace(/\s+/g,' ').trim(); };
+    return infos.map(c => {
+      const flds = Object.values(c.fields||{}).sort((a,b)=>(a.order??0)-(b.order??0));
+      return { id:`anki-${c.cardId}`, ankiCardId:c.cardId, isAnki:true, front:strip(flds[0]?.value||c.question).slice(0,80), meaning:strip(flds[1]?.value||c.answer).slice(0,110), sub:c.deckName, due:true };
+    }).filter(x=>x.front);
+  }
+  async answer(cardId, ease) { return this.invoke('answerCards', { answers: [{ cardId, ease }] }); }
+}
+const anki = new AnkiClient();
+
+class DeepSeekClient {
+  constructor() {
+    this.apiKey = localStorage.getItem('loci_ai_key') || '';
+    this.apiUrl = localStorage.getItem('loci_ai_url') || 'https://api.deepseek.com/chat/completions';
+    this.model = localStorage.getItem('loci_ai_model') || 'deepseek-chat';
+    this.autoSyncAnki = localStorage.getItem('loci_auto_sync') !== 'false';
+    this.hasProxy = false; this.hasEnvKey = false;
+  }
+  async probeProxy() {
+    try { const r = await fetch('/api/config-status'); if (r.ok) { const d = await r.json(); this.hasProxy = !!d.proxy; this.hasEnvKey = !!d.hasEnvDeepSeekKey; } } catch (_) {}
+    updateAiStatusUI();
+  }
+  isLive() { return !!(this.apiKey.trim() || this.hasEnvKey || /localhost|127\.0\.0\.1/.test(this.apiUrl)); }
+  save(key, url, model, autoSync) {
+    this.apiKey = key.trim(); this.apiUrl = (url||'https://api.deepseek.com/chat/completions').trim();
+    this.model = (model||'deepseek-chat').trim(); this.autoSyncAnki = autoSync;
+    localStorage.setItem('loci_ai_key', this.apiKey); localStorage.setItem('loci_ai_url', this.apiUrl);
+    localStorage.setItem('loci_ai_model', this.model); localStorage.setItem('loci_auto_sync', String(autoSync));
+    updateAiStatusUI();
+  }
+  async callLLM(messages) {
+    const payload = { apiUrl:this.apiUrl, apiKey:this.apiKey, model:this.model, messages, temperature:0.72, jsonMode:true };
+    let data;
+    if (this.hasProxy) {
+      const r = await fetch('/api/chat', { method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify(payload) });
+      data = await r.json(); if (!r.ok) throw new Error(data.error || `HTTP ${r.status}`);
+    } else {
+      const headers = {'Content-Type':'application/json'}; if (this.apiKey) headers['Authorization'] = `Bearer ${this.apiKey}`;
+      const body = { model:this.model, messages, temperature:0.72, max_tokens:520 };
+      if (!/reasoner/i.test(this.model)) body.response_format = { type:'json_object' };
+      const r = await fetch(this.apiUrl, { method:'POST', headers, body: JSON.stringify(body) });
+      data = await r.json(); if (!r.ok) throw new Error(data.error?.message || `HTTP ${r.status}`);
+    }
+    const content = data?.choices?.[0]?.message?.content || '';
+    const cleaned = content.replace(/^```json\s*/i,'').replace(/^```\s*/i,'').replace(/\s*```$/,'').trim();
+    try { const m = cleaned.match(/\{[\s\S]*\}/); return JSON.parse(m ? m[0] : cleaned); }
+    catch (_) { return { reply: content || '…', translation:'', coaching:'', better_version:'', matched_anki_ids:[], quick_sparks:[] }; }
+  }
+}
+const ai = new DeepSeekClient();
+
+// ============================================================================
+// 5. MATH & TEXTURED PROCEDURAL 3D GEOMETRY ENGINE (13 floats/vertex)
+// ============================================================================
+const vSub = (a,b) => [a[0]-b[0], a[1]-b[1], a[2]-b[2]];
+const vAdd = (a,b) => [a[0]+b[0], a[1]+b[1], a[2]+b[2]];
+const vScale = (a,s) => [a[0]*s, a[1]*s, a[2]*s];
+const vDot = (a,b) => a[0]*b[0]+a[1]*b[1]+a[2]*b[2];
+const vCross = (a,b) => [a[1]*b[2]-a[2]*b[1], a[2]*b[0]-a[0]*b[2], a[0]*b[1]-a[1]*b[0]];
+const vNorm = a => { const l=Math.hypot(a[0],a[1],a[2])||1; return [a[0]/l,a[1]/l,a[2]/l]; };
+function mat4Id() { const m=new Float32Array(16); m[0]=m[5]=m[10]=m[15]=1; return m; }
+function mat4Mul(a,b) { const o=new Float32Array(16); for(let c=0;c<4;c++) for(let r=0;r<4;r++) o[c*4+r]=a[r]*b[c*4]+a[4+r]*b[c*4+1]+a[8+r]*b[c*4+2]+a[12+r]*b[c*4+3]; return o; }
+function mat4Persp(fovy, asp, near, far) { const f=1/Math.tan(fovy/2), nf=1/(near-far), m=new Float32Array(16); m[0]=f/asp; m[5]=f; m[10]=(far+near)*nf; m[11]=-1; m[14]=2*far*near*nf; return m; }
+function mat4Look(eye, tgt, up) {
+  const z=vNorm(vSub(eye,tgt)), x=vNorm(vCross(up,z)), y=vCross(z,x), m=new Float32Array(16);
+  m[0]=x[0];m[1]=y[0];m[2]=z[0]; m[4]=x[1];m[5]=y[1];m[6]=z[1]; m[8]=x[2];m[9]=y[2];m[10]=z[2];
+  m[12]=-vDot(x,eye);m[13]=-vDot(y,eye);m[14]=-vDot(z,eye);m[15]=1;
+  return { mat:m, right:x, up:y, fwd:[-z[0],-z[1],-z[2]] };
+}
+function mat4TRS(tx,ty,tz,rx,ry,rz,sx,sy,sz) {
+  const cx=Math.cos(rx),snx=Math.sin(rx), cy=Math.cos(ry),sny=Math.sin(ry), cz=Math.cos(rz),snz=Math.sin(rz), m=new Float32Array(16);
+  m[0]=(cy*cz+sny*snx*snz)*sx; m[1]=(cx*snz)*sx; m[2]=(cy*snx*snz-cz*sny)*sx;
+  m[4]=(cz*sny*snx-cy*snz)*sy; m[5]=(cx*cz)*sy;  m[6]=(cy*cz*snx+sny*snz)*sy;
+  m[8]=(cx*sny)*sz;            m[9]=(-snx)*sz;   m[10]=(cy*cx)*sz;
+  m[12]=tx; m[13]=ty; m[14]=tz; m[15]=1; return m;
+}
+
+// Vertex layout: pos(3), norm(3), col(3), uv(2), mat(1), em(1) = 13 floats
+class MeshBuilder {
+  constructor() { this.v = []; }
+  tri(p0,p1,p2,n,c,uv0,uv1,uv2,mat=0,em=0) {
+    this.v.push(
+      p0[0],p0[1],p0[2], n[0],n[1],n[2], c[0],c[1],c[2], uv0[0],uv0[1], mat,em,
+      p1[0],p1[1],p1[2], n[0],n[1],n[2], c[0],c[1],c[2], uv1[0],uv1[1], mat,em,
+      p2[0],p2[1],p2[2], n[0],n[1],n[2], c[0],c[1],c[2], uv2[0],uv2[1], mat,em
+    );
+  }
+  quad(p0,p1,p2,p3,n,c,mat=0,em=0,uvRect=null) {
+    const u0=uvRect?[uvRect[0],uvRect[3]]:[0,1], u1=uvRect?[uvRect[2],uvRect[3]]:[1,1];
+    const u2=uvRect?[uvRect[2],uvRect[1]]:[1,0], u3=uvRect?[uvRect[0],uvRect[1]]:[0,0];
+    this.tri(p0,p1,p2,n,c,u0,u1,u2,mat,em);
+    this.tri(p0,p2,p3,n,c,u0,u2,u3,mat,em);
+  }
+  // Textured quad mapped cleanly into our 4x4 1024x1024 Japanese signage atlas!
+  signQuad(cx,cy,cz,w,h,tCol,tRow,em=1.15,facing='z+',tiltX=0) {
+    const pad = 0.004;
+    const uv = [tCol*0.25+pad, tRow*0.25+pad, (tCol+1)*0.25-pad, (tRow+1)*0.25-pad];
+    const hw=w/2, hh=h/2;
+    let p0,p1,p2,p3,n;
+    if (facing==='z+') {
+      p0=[cx-hw,cy-hh,cz]; p1=[cx+hw,cy-hh,cz]; p2=[cx+hw,cy+hh,cz]; p3=[cx-hw,cy+hh,cz]; n=[0,0,1];
+    } else if (facing==='z-') {
+      p0=[cx+hw,cy-hh,cz]; p1=[cx-hw,cy-hh,cz]; p2=[cx-hw,cy+hh,cz]; p3=[cx+hw,cy+hh,cz]; n=[0,0,-1];
+    } else if (facing==='x+') {
+      p0=[cx,cy-hh,cz+hw]; p1=[cx,cy-hh,cz-hw]; p2=[cx,cy+hh,cz-hw]; p3=[cx,cy+hh,cz+hw]; n=[1,0,0];
+    } else if (facing==='x-') {
+      p0=[cx,cy-hh,cz-hw]; p1=[cx,cy-hh,cz+hw]; p2=[cx,cy+hh,cz+hw]; p3=[cx,cy+hh,cz-hw]; n=[-1,0,0];
+    } else { // 'y+' ground decal (crosswalk!)
+      p0=[cx-hw,cy,cz+hh]; p1=[cx+hw,cy,cz+hh]; p2=[cx+hw,cy,cz-hh]; p3=[cx-hw,cy,cz-hh]; n=[0,1,0];
+    }
+    this.quad(p0,p1,p2,p3,n,[1,1,1],10,em,uv);
+  }
+  box(cx,cy,cz,w,h,d,col,mat=0,em=0,ry=0) {
+    const hw=w/2,hh=h/2,hd=d/2, c=Math.cos(ry), s=Math.sin(ry);
+    const xf=(x,y,z)=>[cx+x*c+z*s, cy+y, cz-x*s+z*c], xn=(x,y,z)=>[x*c+z*s,y,-x*s+z*c];
+    const F = [
+      {n:[0,0,1],v:[[-hw,-hh,hd],[hw,-hh,hd],[hw,hh,hd],[-hw,hh,hd]]},
+      {n:[0,0,-1],v:[[hw,-hh,-hd],[-hw,-hh,-hd],[-hw,hh,-hd],[hw,hh,-hd]]},
+      {n:[1,0,0],v:[[hw,-hh,hd],[hw,-hh,-hd],[hw,hh,-hd],[hw,hh,hd]]},
+      {n:[-1,0,0],v:[[-hw,-hh,-hd],[-hw,-hh,hd],[-hw,hh,hd],[-hw,hh,-hd]]},
+      {n:[0,1,0],v:[[-hw,hh,hd],[hw,hh,hd],[hw,hh,-hd],[-hw,hh,-hd]]},
+      {n:[0,-1,0],v:[[-hw,-hh,-hd],[hw,-hh,-hd],[hw,-hh,hd],[-hw,-hh,hd]]}
+    ];
+    for (const f of F) { const p=f.v.map(q=>xf(q[0],q[1],q[2])); this.quad(p[0],p[1],p[2],p[3],xn(f.n[0],f.n[1],f.n[2]),col,mat,em); }
+  }
+  cyl(cx,cy,cz,rb,rt,h,segs,col,mat=0,em=0) {
+    const y0=cy-h/2, y1=cy+h/2, sl=(rb-rt)/(h||1);
+    for (let i=0;i<segs;i++) {
+      const a0=i/segs*6.2831853, a1=(i+1)/segs*6.2831853, am=(a0+a1)/2;
+      const p00=[cx+Math.cos(a0)*rb,y0,cz+Math.sin(a0)*rb], p10=[cx+Math.cos(a1)*rb,y0,cz+Math.sin(a1)*rb];
+      const p11=[cx+Math.cos(a1)*rt,y1,cz+Math.sin(a1)*rt], p01=[cx+Math.cos(a0)*rt,y1,cz+Math.sin(a0)*rt];
+      this.quad(p00,p01,p11,p10,vNorm([Math.cos(am),sl,Math.sin(am)]),col,mat,em);
+      if (rt>0.001) this.tri([cx,y1,cz],p11,p01,[0,1,0],col,[0,0],[1,0],[1,1],mat,em);
+      if (rb>0.001) this.tri([cx,y0,cz],p00,p10,[0,-1,0],col,[0,0],[1,0],[1,1],mat,em);
+    }
+  }
+  sph(cx,cy,cz,rx,ry,rz,segs,col,mat=0,em=0) {
+    const rings = Math.max(4, Math.floor(segs*0.7));
+    for (let r=0;r<rings;r++) {
+      const t0=r/rings*Math.PI, t1=(r+1)/rings*Math.PI, st0=Math.sin(t0),ct0=Math.cos(t0), st1=Math.sin(t1),ct1=Math.cos(t1);
+      for (let s=0;s<segs;s++) {
+        const p0=s/segs*6.2831853, p1=(s+1)/segs*6.2831853;
+        const v00=[cx+rx*st0*Math.cos(p0), cy+ry*ct0, cz+rz*st0*Math.sin(p0)];
+        const v10=[cx+rx*st0*Math.cos(p1), cy+ry*ct0, cz+rz*st0*Math.sin(p1)];
+        const v11=[cx+rx*st1*Math.cos(p1), cy+ry*ct1, cz+rz*st1*Math.sin(p1)];
+        const v01=[cx+rx*st1*Math.cos(p0), cy+ry*ct1, cz+rz*st1*Math.sin(p0)];
+        const tm=(t0+t1)/2, pm=(p0+p1)/2, n=vNorm([Math.sin(tm)*Math.cos(pm), Math.cos(tm), Math.sin(tm)*Math.sin(pm)]);
+        if (r>0) this.tri(v00,v10,v01,n,col,[0,0],[1,0],[0,1],mat,em);
+        if (r<rings-1) this.tri(v10,v11,v01,n,col,[1,0],[1,1],[0,1],mat,em);
+      }
+    }
+  }
+  roof(cx,cy,cz,w,h,d,col,mat=0) {
+    const hw=w/2, hd=d/2;
+    const fl=[cx-hw,cy,cz+hd],fr=[cx+hw,cy,cz+hd],bl=[cx-hw,cy,cz-hd],br=[cx+hw,cy,cz-hd],tl=[cx-hw,cy+h,cz],tr=[cx+hw,cy+h,cz];
+    this.quad(fl,fr,tr,tl,vNorm([0,hd,h]),col,mat,0);
+    this.quad(br,bl,tl,tr,vNorm([0,hd,-h]),col,mat,0);
+    this.tri(bl,fl,tl,[-1,0,0],col,[0,0],[1,0],[0.5,1],mat,0);
+    this.tri(fr,br,tr,[1,0,0],col,[0,0],[1,0],[0.5,1],mat,0);
+  }
+  // Curved sagging Japanese power cable between two 3D points!
+  cable(pA, pB, sag=0.55) {
+    const segs = 8;
+    for (let i=0;i<segs;i++) {
+      const t0=i/segs, t1=(i+1)/segs;
+      const pt = t => [pA[0]+(pB[0]-pA[0])*t, pA[1]+(pB[1]-pA[1])*t - Math.sin(t*Math.PI)*sag, pA[2]+(pB[2]-pA[2])*t];
+      const a=pt(t0), b=pt(t1), mid=[(a[0]+b[0])/2,(a[1]+b[1])/2,(a[2]+b[2])/2];
+      const len = Math.hypot(b[0]-a[0], b[1]-a[1], b[2]-a[2]);
+      const ry = Math.atan2(b[0]-a[0], b[2]-a[2]);
+      this.box(mid[0], mid[1], mid[2], 0.032, 0.032, len+0.04, [0.07,0.07,0.09], 0, 0, ry);
+    }
+  }
+  toF32() { return new Float32Array(this.v); }
+}
+
+// ============================================================================
+// 6. BUILD EXQUISITE TOKYO RAINY YOKOCHO (100% JAPANESE ATMOSPHERE & DETAILS!)
+// ============================================================================
+function buildTokyoWorld() {
+  const m = new MeshBuilder();
+  const animLanterns = [];
+  const bookCols = [[0.78,0.24,0.22],[0.24,0.48,0.68],[0.86,0.68,0.26],[0.26,0.56,0.40],[0.64,0.34,0.58],[0.84,0.44,0.24]];
+
+  // --- WET TOKYO ASPHALT & YOKOCHO STONE PAVING ---
+  m.box(-14.5, -0.05, 0, 24.0, 0.1, 22.0, [0.09, 0.10, 0.15], 1, 0);
+  m.box( 14.5, -0.05, 0, 24.0, 0.1, 22.0, [0.08, 0.10, 0.14], 1, 0);
+  for (const s of [-1, 1]) {
+    m.box(-14.5, 0.08, s*8.0, 24.0, 0.16, 4.8, [0.13, 0.14, 0.19], 1, 0);
+    m.box( 14.5, 0.08, s*8.0, 24.0, 0.16, 4.8, [0.12, 0.13, 0.18], 1, 0);
+  }
+  // Crisp Japanese Pedestrian Crosswalks (横断歩道) on the wet road!
+  m.signQuad(11.5, 0.015, 0.0, 2.8, 7.6, 2, 3, 0.06, 'y+');
+  m.signQuad(-11.2, 0.015, 0.0, 2.8, 7.6, 2, 3, 0.06, 'y+');
+
+  // --- CENTRAL CANAL & ARCHED JAPANESE WOODEN BRIDGE (灯火石橋) ---
+  m.box(0, -0.42, 0, 5.2, 0.08, 36.0, [0.04, 0.10, 0.18], 8, 0);
+  m.box(-2.65, -0.18, 0, 0.42, 0.74, 30.0, [0.20, 0.22, 0.26], 3, 0);
+  m.box( 2.65, -0.18, 0, 0.42, 0.74, 30.0, [0.20, 0.22, 0.26], 3, 0);
+  for (let i=-3;i<=3;i++) {
+    const bx=i*0.82, ay=0.06+(1-(i*i)/11)*0.36;
+    m.box(bx, ay, 0, 0.80, 0.16, 6.4, [0.34, 0.23, 0.16], 2, 0);
+  }
+  for (const sz of [-3.1, 3.1]) {
+    m.box(0, 0.94, sz, 5.6, 0.09, 0.11, [0.68, 0.18, 0.15], 2, 0); // Vermilion bridge top rail!
+    m.box(0, 0.56, sz, 5.6, 0.06, 0.08, [0.28, 0.20, 0.15], 2, 0);
+    for (const sx of [-2.6, 0, 2.6]) {
+      const py = sx===0 ? 0.42 : 0.08;
+      m.box(sx, py+0.56, sz, 0.18, 1.12, 0.18, [0.22, 0.18, 0.18], 0, 0);
+      if (sx !== 0) {
+        m.box(sx, py+1.24, sz, 0.28, 0.34, 0.28, [1.0, 0.76, 0.44], 5, 1.45);
+        m.box(sx, py+1.47, sz, 0.38, 0.08, 0.38, [0.14, 0.14, 0.18], 0, 0);
+      }
+    }
+  }
+  // Town Notice Board (町内掲示板) with real Japanese canvas texture!
+  m.box(-2.6, 0.82, -3.5, 0.12, 1.65, 0.12, [0.30, 0.20, 0.13], 2, 0);
+  m.box(-2.6, 1.62, -3.5, 1.42, 1.02, 0.12, [0.36, 0.24, 0.16], 2, 0);
+  m.roof(-2.6, 2.13, -3.5, 1.62, 0.24, 0.44, [0.16, 0.17, 0.22], 0);
+  m.signQuad(-2.6, 1.62, -3.43, 1.26, 0.88, 3, 2, 0.72, 'z+');
+
+  // --- ICONIC TOKYO UTILITY POLES (電柱), TRANSFORMERS & SAGGING CABLES (電線)! ---
+  const pole = (x, z) => {
+    m.cyl(x, 3.6, z, 0.14, 0.10, 7.2, 8, [0.24, 0.25, 0.29], 0, 0);
+    m.box(x, 6.2, z, 1.35, 0.09, 0.09, [0.18, 0.19, 0.23], 0, 0); // Crossbar
+    m.box(x, 5.5, z, 1.10, 0.08, 0.08, [0.18, 0.19, 0.23], 0, 0);
+    m.cyl(x+0.26, 5.0, z, 0.18, 0.18, 0.65, 8, [0.30, 0.32, 0.36], 0, 0); // Cylindrical transformer
+    // Streetlamp arm attached to utility pole
+    const armZ = z < 0 ? z + 0.65 : z - 0.65;
+    m.box(x, 4.15, (z+armZ)/2, 0.06, 0.06, 1.3, [0.16,0.17,0.21], 0, 0);
+    m.box(x, 4.02, armZ, 0.34, 0.12, 0.52, [1.0, 0.82, 0.54], 7, 1.7);
+  };
+  const polesN = [[-18.2,-4.7],[-10.6,-4.7],[4.4,-4.7],[11.2,-4.7],[19.8,-4.7]];
+  const polesS = [[-17.4,4.8],[-5.0,4.8],[5.8,4.8],[19.2,4.8]];
+  polesN.forEach(p => pole(p[0], p[1]));
+  polesS.forEach(p => pole(p[0], p[1]));
+  // Sagging Tokyo overhead power wires!
+  for (let i=0;i<polesN.length-1;i++) {
+    m.cable([polesN[i][0],6.18,polesN[i][1]], [polesN[i+1][0],6.18,polesN[i+1][1]], 0.55);
+    m.cable([polesN[i][0],5.48,polesN[i][1]], [polesN[i+1][0],5.48,polesN[i+1][1]], 0.45);
+  }
+  for (let i=0;i<polesS.length-1;i++) {
+    m.cable([polesS[i][0],6.18,polesS[i][1]], [polesS[i+1][0],6.18,polesS[i+1][1]], 0.58);
+  }
+  m.cable([polesN[1][0],5.48,polesN[1][1]], [polesS[1][0],5.48,polesS[1][1]], 0.62);
+  m.cable([polesN[3][0],5.48,polesN[3][1]], [polesS[2][0],5.48,polesS[2][1]], 0.62);
+
+  // --- TRADITIONAL & SHOWA JAPANESE TOWNHOUSE FACADES (町家 / 昭和ビル) ---
+  const machiya = (x, z, w, h, d, face, wallCol=[0.17,0.14,0.16]) => {
+    m.box(x, h/2, z, w, h, d, wallCol, 2, 0);
+    // Deep Kawara eaves + wooden rafters
+    const ez = z + face*(d/2+0.6);
+    m.box(x, 3.18, ez, w+0.5, 0.16, 1.4, [0.14,0.16,0.22], 0, 0);
+    for (let rx=-w*0.45; rx<=w*0.45; rx+=0.75) m.box(x+rx, 3.06, ez-face*0.1, 0.08, 0.12, 1.1, [0.28,0.19,0.13], 2, 0);
+    m.roof(x, h, z, w+0.9, 1.7, d+1.0, [0.13,0.15,0.21], 0);
+    // Warm textured Shoji lattice windows upstairs!
+    const wz = z + face*(d/2+0.05), fn = face>0?'z+':'z-';
+    m.signQuad(x-w*0.23, 4.55, wz, 1.75, 1.35, 2, 2, 0.95, fn);
+    m.signQuad(x+w*0.23, 4.55, wz, 1.75, 1.35, 2, 2, 0.85, fn);
+    // Subtle Japanese AC outdoor unit (室外機) on facade!
+    m.box(x+w*0.38, 3.65, wz+face*0.18, 0.68, 0.46, 0.34, [0.72,0.74,0.78], 0, 0);
+  };
+
+  machiya(-15.4, -10.8, 7.6, 6.4, 4.8, 1, [0.24,0.17,0.15]); // 純喫茶 琥珀
+  machiya(-7.4,  -10.8, 6.8, 6.2, 4.8, 1, [0.18,0.16,0.18]); // たこ焼き屋台裏
+  machiya(-22.2, -10.8, 5.2, 6.0, 4.8, 1, [0.16,0.15,0.18]);
+  machiya(7.5,   -10.8, 6.8, 6.3, 4.8, 1, [0.16,0.14,0.16]); // 灯火ラーメン
+  machiya(15.6,  -10.8, 7.8, 6.4, 4.8, 1, [0.22,0.24,0.28]); // 24H あかりマート
+  machiya(22.4,  -10.8, 4.8, 5.9, 4.8, 1, [0.17,0.16,0.20]);
+  machiya(-15.0,  10.8, 7.6, 6.0, 4.8, -1, [0.17,0.15,0.17]); // 桜の小社裏
+  machiya(-7.4,   10.8, 6.6, 6.2, 4.8, -1, [0.20,0.16,0.15]); // 古書・猫の路地
+  machiya(-22.2,  10.8, 5.0, 5.8, 4.8, -1, [0.15,0.15,0.19]);
+  machiya(6.2,    10.8, 6.8, 6.1, 4.8, -1, [0.17,0.16,0.19]);
+  machiya(15.6,   10.8, 8.2, 6.4, 4.8, -1, [0.20,0.22,0.27]); // 雨夜駅舎
+
+  // === 1. 純喫茶 琥珀 (RETRO SHOWA KISSATEN · West-North) ===
+  m.signQuad(-15.2, 1.75, -8.34, 5.2, 2.35, 2, 2, 1.15, 'z+'); // Warm shoji/stained bay window
+  m.box(-15.2, 3.02, -7.0, 6.2, 0.16, 2.0, [0.14, 0.30, 0.24], 0, 0); // Deep Showa green awning
+  // Glowing vertical Japanese sign: 純喫茶 琥珀
+  m.box(-18.6, 3.6, -6.2, 0.16, 2.2, 0.85, [0.12,0.16,0.14], 0, 0);
+  m.signQuad(-18.51, 3.6, -6.2, 0.80, 2.05, 1, 0, 1.35, 'x+');
+  m.signQuad(-18.69, 3.6, -6.2, 0.80, 2.05, 1, 0, 1.35, 'x-');
+  // Rich mahogany counter + Siphon Coffee + Pudding + Cream Soda + Menu + Vinyl
+  m.box(-15.0, 0.62, -6.0, 4.4, 1.05, 0.86, [0.34, 0.20, 0.13], 2, 0);
+  m.box(-15.0, 1.18, -6.0, 4.55, 0.09, 0.96, [0.50, 0.32, 0.20], 2, 0);
+  m.cyl(-14.4, 1.38, -5.8, 0.08, 0.10, 0.24, 10, [0.96,0.92,0.86], 0, 0.18); // Siphon Coffee
+  m.cyl(-15.9, 1.30, -5.8, 0.16, 0.12, 0.16, 10, [0.96,0.78,0.34], 0, 0.15); // Pudding
+  m.cyl(-13.6, 1.38, -5.85, 0.08, 0.09, 0.26, 10, [0.22,0.88,0.48], 7, 0.72); // Glowing Melon Soda!
+  // Retro Kissaten Menu Board (-16.8, -5.75)
+  m.box(-16.8, 1.55, -5.82, 0.88, 1.18, 0.10, [0.28,0.18,0.12], 2, 0);
+  m.signQuad(-16.8, 1.55, -5.76, 0.78, 1.08, 1, 2, 0.75, 'z+');
+  // Vinyl Turntable (-12.5, -6.05)
+  m.box(-12.5, 0.62, -6.05, 0.86, 1.0, 0.66, [0.32,0.20,0.14], 2, 0);
+  m.cyl(-12.5, 1.18, -6.05, 0.25, 0.25, 0.06, 12, [0.07,0.07,0.09], 0, 0);
+  m.cyl(-12.5, 1.22, -6.05, 0.07, 0.07, 0.04, 8, [0.96,0.48,0.24], 7, 1.0);
+  // Outdoor table + Tokyo Evening Newspaper (-13.2, -4.2)
+  m.cyl(-13.2, 0.46, -4.2, 0.06, 0.06, 0.92, 8, [0.14,0.14,0.17], 0, 0);
+  m.cyl(-13.2, 0.94, -4.2, 0.56, 0.56, 0.07, 12, [0.42,0.27,0.17], 2, 0);
+  m.box(-13.2, 1.01, -4.2, 0.42, 0.04, 0.32, [0.92,0.90,0.84], 0, 0.12);
+  m.cyl(-12.95, 1.08, -4.32, 0.07, 0.09, 0.18, 8, [1.0,0.78,0.42], 7, 1.25);
+
+  // Parked Japanese Mamachari Bicycle (-10.4, -5.4)
+  m.cyl(-10.8, 0.34, -5.4, 0.32, 0.32, 0.06, 12, [0.12,0.13,0.16], 0, 0);
+  m.cyl(-10.0, 0.34, -5.4, 0.32, 0.32, 0.06, 12, [0.12,0.13,0.16], 0, 0);
+  m.box(-10.4, 0.68, -5.4, 0.85, 0.06, 0.06, [0.22,0.52,0.68], 0, 0);
+  m.box(-10.1, 0.86, -5.4, 0.24, 0.24, 0.32, [0.30,0.32,0.36], 0, 0); // Front basket
+
+  // === 2. たこ焼き屋台 & 丸型ポスト (Center-West-North) ===
+  m.box(-7.4, 0.62, -5.9, 3.4, 1.02, 0.84, [0.46,0.30,0.18], 2, 0);
+  m.box(-7.4, 1.17, -5.9, 3.55, 0.09, 0.94, [0.60,0.42,0.24], 2, 0);
+  m.box(-7.4, 2.75, -5.9, 3.7, 0.16, 1.35, [0.74,0.18,0.14], 0, 0); // Red stall roof
+  // Vertical Takoyaki Signboard (たこ焼き)
+  m.box(-9.4, 2.35, -5.85, 0.12, 1.55, 0.56, [0.18,0.12,0.10], 0, 0);
+  m.signQuad(-9.33, 2.35, -5.85, 0.52, 1.48, 3, 0, 1.25, 'x+');
+  m.signQuad(-9.47, 2.35, -5.85, 0.52, 1.48, 3, 0, 1.25, 'x-');
+  // Takoyaki boat (-7.9, -5.8) & Glowing Ramune bottle (-6.6, -5.8) + Beer-crate stools!
+  m.box(-7.9, 1.30, -5.8, 0.42, 0.14, 0.26, [0.76,0.56,0.34], 0, 0.12);
+  m.cyl(-6.6, 1.34, -5.8, 0.07, 0.06, 0.28, 8, [0.48,0.88,1.0], 7, 0.85);
+  for (const bx of [-8.2, -6.6]) m.box(bx, 0.30, -4.95, 0.44, 0.44, 0.44, [0.85,0.68,0.18], 0, 0); // Yellow beer crates!
+  // Showa Red Cylindrical Postbox (丸型ポスト, -4.6, -5.4)
+  m.cyl(-4.6, 0.78, -5.4, 0.28, 0.28, 1.28, 12, [0.82,0.15,0.15], 0, 0);
+  m.sph(-4.6, 1.44, -5.4, 0.31, 0.16, 0.31, 12, [0.76,0.13,0.13], 0, 0);
+
+  // === 3. 灯火ラーメン (RAMEN SHOP · Center-East-North) ===
+  m.signQuad(7.5, 1.68, -8.34, 4.8, 2.25, 2, 2, 1.15, 'z+');
+  // 3 Indigo Noren Curtains with real Japanese '麺' calligraphy!
+  for (let i=-1;i<=1;i++) {
+    m.box(7.5+i*1.2, 2.6, -6.52, 1.02, 0.88, 0.05, [0.12,0.19,0.38], 0, 0);
+    m.signQuad(7.5+i*1.2, 2.6, -6.48, 0.96, 0.84, 0, 1, 0.35, 'z+');
+  }
+  // Vertical Glowing Neon Sign: 灯火ラーメン
+  m.box(4.6, 3.65, -6.1, 0.16, 2.35, 0.85, [0.22,0.08,0.08], 0, 0);
+  m.signQuad(4.69, 3.65, -6.1, 0.80, 2.25, 0, 0, 1.45, 'x+');
+  m.signQuad(4.51, 3.65, -6.1, 0.80, 2.25, 0, 0, 1.45, 'x-');
+  // Ramen Counter + Stools + Ramen Bowl + Gyoza + Hojicha + Textured Wooden Menu (品書き)
+  m.box(7.5, 0.62, -5.9, 3.9, 1.0, 0.82, [0.46,0.30,0.18], 2, 0);
+  m.box(7.5, 1.16, -5.9, 4.05, 0.09, 0.92, [0.62,0.44,0.26], 2, 0);
+  for (const sx of [6.1, 7.4, 8.7]) m.cyl(sx, 0.36, -5.05, 0.19, 0.19, 0.64, 8, [0.34,0.22,0.15], 2, 0);
+  m.cyl(6.8, 1.31, -5.8, 0.12, 0.21, 0.21, 10, [0.88,0.22,0.18], 0, 0.15); // Ramen bowl
+  m.box(8.2, 1.28, -5.8, 0.42, 0.10, 0.28, [0.92,0.86,0.74], 0, 0.1); // Gyoza
+  m.cyl(5.9, 1.30, -5.8, 0.07, 0.08, 0.18, 8, [0.46,0.32,0.20], 0, 0.1); // Hojicha cup
+  m.box(9.5, 1.75, -6.14, 0.96, 1.16, 0.08, [0.38,0.24,0.14], 2, 0);
+  m.signQuad(9.5, 1.75, -6.09, 0.88, 1.08, 0, 2, 0.62, 'z+'); // 品書き wooden menu!
+
+  // Swaying Red Chochin Lanterns crisscrossing Yokocho!
+  animLanterns.push({x:-9.2,y:2.65,z:-5.7,col:[1,0.32,0.18],phase:0.4},{x:-5.6,y:2.65,z:-5.7,col:[1,0.36,0.20],phase:1.9});
+  animLanterns.push({x:5.3,y:2.65,z:-6.1,col:[1,0.30,0.18],phase:0.0},{x:9.7,y:2.65,z:-6.1,col:[1,0.34,0.20],phase:1.6});
+  animLanterns.push({x:-7.5,y:4.1,z:0,col:[1,0.46,0.24],phase:0.9},{x:7.5,y:4.1,z:0,col:[1,0.48,0.24],phase:2.2});
+  animLanterns.push({x:13.2,y:4.1,z:0,col:[1,0.38,0.22],phase:3.1});
+
+  // === 4. 24H あかりマート コンビニ & 自販機 (East-North) ===
+  m.signQuad(15.4, 1.75, -8.34, 6.2, 2.45, 2, 2, 1.1, 'z+');
+  // Iconic Glowing Japanese Konbini Fascia Sign (24H あかりマート)!
+  m.box(15.4, 3.28, -6.5, 6.8, 0.72, 1.9, [0.92,0.95,0.98], 0, 0.2);
+  m.signQuad(15.4, 3.28, -5.54, 6.76, 0.70, 2, 0, 1.25, 'z+');
+  // Open Chilled Konbini Showcase Shelf (recessed back + illuminated shelves + proud items!)
+  m.box(13.4, 1.15, -6.25, 2.7, 2.0, 0.22, [0.82,0.88,0.94], 0, 0.16); // Back panel
+  m.box(12.1, 1.15, -5.82, 0.14, 2.0, 0.92, [0.88,0.92,0.96], 0, 0.12); // Left side
+  m.box(14.7, 1.15, -5.82, 0.14, 2.0, 0.92, [0.88,0.92,0.96], 0, 0.12); // Right side
+  m.box(13.4, 2.12, -5.82, 2.74, 0.12, 0.96, [0.88,0.94,1.0], 7, 0.72); // Top showcase light
+  m.box(13.4, 1.06, -5.76, 2.54, 0.08, 0.78, [0.90,0.93,0.97], 0, 0.14); // Middle shelf
+  m.box(13.4, 0.45, -5.76, 2.54, 0.56, 0.80, [0.84,0.88,0.92], 0, 0.08); // Base chiller
+  m.box(13.3, 1.24, -5.52, 0.28, 0.26, 0.20, [0.96,0.96,0.94], 0, 0.25); // Onigiri
+  m.box(13.3, 1.19, -5.41, 0.16, 0.14, 0.02, [0.10,0.14,0.12], 0, 0);    // Nori seaweed wrap!
+  m.box(14.25, 1.20, -5.52, 0.48, 0.18, 0.34, [0.88,0.36,0.20], 0, 0.24); // Karaage Bento
+  m.sph(12.45, 1.23, -5.52, 0.16, 0.12, 0.16, 10, [0.95,0.74,0.34], 0, 0.22); // Melonpan
+  // Register + Microwave
+  m.box(16.0, 0.62, -5.8, 2.5, 1.0, 0.82, [0.86,0.88,0.92], 0, 0.08);
+  m.box(15.5, 1.28, -5.65, 0.48, 0.34, 0.38, [0.22,0.26,0.32], 0, 0.1);
+  m.box(16.7, 1.35, -5.85, 0.64, 0.42, 0.46, [0.92,0.94,0.96], 0, 0.12);
+  m.box(16.7, 1.35, -5.60, 0.42, 0.26, 0.04, [1.0,0.78,0.38], 7, 0.78);
+  // Real Textured Japanese Vending Machine (自販機 with あったか〜い / つめた〜い!)
+  m.box(19.0, 1.35, -6.35, 1.56, 2.45, 0.92, [0.90,0.92,0.96], 0, 0);
+  m.signQuad(19.0, 1.62, -5.88, 1.34, 1.48, 1, 1, 1.35, 'z+');
+  m.box(19.0, 0.52, -5.88, 1.14, 0.38, 0.08, [0.14,0.17,0.22], 0, 0);
+  m.box(20.15, 0.62, -6.2, 0.52, 0.98, 0.52, [0.20,0.44,0.72], 0, 0); // Recycling bin
+
+  // === 5. 雨夜駅 (TOKYO STATION PLAZA · East-South) ===
+  m.box(16.0, 2.75, 6.6, 6.6, 0.16, 2.0, [0.18,0.22,0.28], 0, 0);
+  for (const px of [12.9, 19.1]) m.box(px, 1.45, 7.3, 0.14, 2.6, 0.14, [0.24,0.28,0.34], 0, 0);
+  // JR-Style Station Name Sign (雨夜 Amayo) + LED Departure Board (発車標)!
+  m.box(15.8, 2.28, 6.95, 2.5, 0.85, 0.14, [0.20,0.22,0.26], 0, 0);
+  m.signQuad(15.8, 2.28, 6.87, 2.42, 0.78, 3, 1, 1.05, 'z-');
+  m.box(15.8, 1.35, 7.05, 1.85, 0.92, 0.14, [0.12,0.14,0.18], 0, 0);
+  m.signQuad(15.8, 1.35, 6.97, 1.76, 0.84, 2, 1, 1.15, 'z-'); // Glowing LED timetable!
+  // Train Ticket Machine (券売機 with textured screen!)
+  m.box(18.4, 1.25, 6.45, 1.30, 2.15, 0.76, [0.24,0.30,0.38], 0, 0);
+  m.signQuad(18.4, 1.52, 6.06, 1.02, 0.92, 0, 3, 1.1, 'z-');
+  // IC Card Gate (自動改札)
+  m.box(12.6, 0.62, 6.1, 0.24, 0.98, 1.35, [0.76,0.80,0.86], 0, 0.08);
+  m.box(13.8, 0.62, 6.1, 0.24, 0.98, 1.35, [0.76,0.80,0.86], 0, 0.08);
+  m.box(13.8, 1.14, 5.58, 0.18, 0.06, 0.22, [0.30,0.92,1.0], 7, 1.4); // Glowing Suica reader pad!
+  // Umbrella Stand with Vinyl Umbrella (11.4, 5.8)
+  m.cyl(11.4, 0.45, 5.8, 0.18, 0.22, 0.56, 8, [0.22,0.24,0.28], 0, 0);
+  m.cyl(11.4, 0.92, 5.8, 0.05, 0.08, 0.74, 8, [0.88,0.94,1.0], 0, 0.22);
+
+  // === 6. 桜の小社 & 古書・猫の路地 (SHRINE, SAKURA & BLACK CAT · West-South) ===
+  const tr = [0.84, 0.17, 0.14];
+  m.cyl(-13.2, 1.40, 5.95, 0.14, 0.12, 2.58, 10, tr, 0, 0);
+  m.cyl(-11.2, 1.40, 5.95, 0.14, 0.12, 2.58, 10, tr, 0, 0);
+  m.box(-12.2, 2.64, 5.95, 3.05, 0.21, 0.28, tr, 0, 0);
+  m.box(-12.2, 2.78, 5.95, 3.16, 0.09, 0.32, [0.12,0.12,0.14], 0, 0);
+  m.box(-12.2, 2.18, 5.95, 2.35, 0.14, 0.18, tr, 0, 0);
+  m.sph(-12.2, 1.98, 5.90, 0.17, 0.17, 0.17, 10, [0.96,0.78,0.32], 7, 1.0); // Sacred Bell!
+  // Ema Rack (-14.6, 6.2)
+  m.box(-14.6, 1.25, 6.2, 1.15, 1.42, 0.16, [0.46,0.32,0.19], 2, 0);
+  for (let e=0;e<4;e++) m.box(-14.98+e*0.25, 1.35, 6.08, 0.18, 0.22, 0.04, [0.92,0.82,0.60], 0, 0.16);
+  // Stone Lantern & Multi-Cluster Blooming Sakura Tree (-10.4, 7.2)
+  m.box(-10.4, 0.35, 6.1, 0.50, 0.36, 0.50, [0.46,0.46,0.48], 0, 0);
+  m.cyl(-10.4, 0.86, 6.1, 0.15, 0.13, 0.72, 6, [0.48,0.48,0.50], 0, 0);
+  m.box(-10.4, 1.38, 6.1, 0.34, 0.36, 0.34, [1.0,0.74,0.38], 5, 1.45);
+  m.cyl(-10.4, 1.72, 6.1, 0.42, 0.08, 0.32, 6, [0.42,0.42,0.45], 0, 0);
+  m.cyl(-15.8, 1.55, 7.2, 0.24, 0.14, 2.95, 10, [0.24,0.15,0.14], 2, 0);
+  m.sph(-15.6, 3.65, 6.9, 1.4, 0.92, 1.25, 14, [0.88,0.36,0.54], 9, 0.06);
+  m.sph(-14.5, 3.35, 6.7, 0.95, 0.70, 0.88, 14, [0.96,0.48,0.66], 9, 0.08);
+  m.sph(-16.5, 3.30, 6.8, 0.92, 0.68, 0.86, 14, [0.82,0.30,0.48], 9, 0.05);
+  m.sph(-15.2, 4.18, 6.7, 0.85, 0.62, 0.84, 14, [0.98,0.56,0.72], 9, 0.08);
+  // Secondhand Bookstall (古書・猫の路地) + Black Cat Kuro (-6.4..-8.4, 5.7..6.2)
+  m.box(-7.8, 0.65, 6.2, 2.1, 0.95, 0.82, [0.38,0.25,0.16], 2, 0);
+  for (let i=0;i<6;i++) m.box(-8.55+i*0.28, 1.25, 6.08, 0.22, 0.26+(i%2)*0.06, 0.32, bookCols[i%bookCols.length], 0, 0);
+  m.box(-7.8, 2.38, 6.2, 1.45, 0.72, 0.12, [0.24,0.18,0.14], 2, 0);
+  m.signQuad(-7.8, 2.38, 6.13, 1.36, 0.64, 1, 3, 0.85, 'z-'); // 古書・猫の路地 sign!
+  // Black Cat Kuro (-6.4, 5.7) with ears & glowing amber eyes!
+  m.box(-6.4, 0.48, 5.7, 0.62, 0.64, 0.58, [0.44,0.30,0.18], 2, 0);
+  m.sph(-6.4, 0.96, 5.7, 0.18, 0.22, 0.16, 10, [0.06,0.06,0.08], 0, 0);
+  m.sph(-6.4, 1.24, 5.66, 0.14, 0.13, 0.14, 10, [0.06,0.06,0.08], 0, 0);
+  m.cyl(-6.48, 1.37, 5.66, 0.05, 0.01, 0.09, 4, [0.06,0.06,0.08], 0, 0); // Cat ears
+  m.cyl(-6.32, 1.37, 5.66, 0.05, 0.01, 0.09, 4, [0.06,0.06,0.08], 0, 0);
+  m.box(-6.46, 1.26, 5.53, 0.045, 0.035, 0.02, [1.0,0.84,0.24], 7, 1.95);
+  m.box(-6.34, 1.26, 5.53, 0.045, 0.035, 0.02, [1.0,0.84,0.24], 7, 1.95);
+
+  // Distant Tokyo Night Skyline
+  const sky = [
+    [-28,-8,6,15,6],[-28,8,6,13,6],[-29,0,5,11,5],[28,-8,6,16,6],[28,8,6,14,6],[29,0,5,12,5],
+    [-18,-18,9,17,6],[-6,-18,8,14,6],[6,-18,9,18,6],[18,-18,9,15,6],
+    [-18,18,9,15,6],[-5,18,8,13,6],[8,18,9,16,6],[20,18,8,14,6]
+  ];
+  for (const [sx,sz,sw,sh,sd] of sky) {
+    m.box(sx, sh/2-0.2, sz, sw, sh, sd, [0.06,0.08,0.14], 0, 0);
+    for (let wy=4; wy<sh-1.5; wy+=2.4) {
+      if ((Math.abs(sx)+Math.floor(wy))%2===0) {
+        m.box(sx, wy, sz+(sz<0?sd/2+0.05:-sd/2-0.05), sw*0.36, 0.7, 0.08, [1.0,0.74,0.48], 4, 0.5);
+      }
+    }
+  }
+
+  // --- REFINED DYNAMIC MESHES (Lanterns, Multi-Part Layered NPCs, Selection Ring) ---
+  const lanternM = new MeshBuilder();
+  lanternM.cyl(0, 0.28, 0, 0.02, 0.02, 0.35, 6, [0.1,0.1,0.1], 0, 0);
+  lanternM.sph(0, -0.05, 0, 0.25, 0.34, 0.25, 12, [1.0,0.34,0.20], 5, 1.55);
+  lanternM.cyl(0, 0.26, 0, 0.14, 0.14, 0.06, 8, [0.12,0.10,0.10], 0, 0);
+  lanternM.cyl(0, -0.36, 0, 0.14, 0.14, 0.06, 8, [0.12,0.10,0.10], 0, 0);
+
+  // Refined Multi-Part Stylized NPC Meshes (legs + torso + arms + apron + head/hair/eyes)
+  const npcBody = new MeshBuilder();
+  npcBody.cyl(-0.11, 0.28, 0, 0.08, 0.09, 0.56, 8, [0.22,0.24,0.30], 0, 0); // Legs
+  npcBody.cyl( 0.11, 0.28, 0, 0.08, 0.09, 0.56, 8, [0.22,0.24,0.30], 0, 0);
+  npcBody.cyl(0, 0.88, 0, 0.24, 0.19, 0.68, 12, [1,1,1], 0, 0); // Coat / Jacket (tinted!)
+  npcBody.cyl(-0.27, 0.86, 0, 0.065, 0.075, 0.54, 8, [0.92,0.92,0.95], 0, 0); // Arms
+  npcBody.cyl( 0.27, 0.86, 0, 0.065, 0.075, 0.54, 8, [0.92,0.92,0.95], 0, 0);
+
+  const npcApron = new MeshBuilder();
+  npcApron.box(0, 0.72, 0.19, 0.34, 0.62, 0.06, [1,1,1], 0, 0); // Apron / Vest front
+
+  const npcHead = new MeshBuilder();
+  npcHead.cyl(0, 1.26, 0, 0.07, 0.07, 0.12, 8, [0.94,0.80,0.70], 0, 0); // Neck
+  npcHead.sph(0, 1.46, 0, 0.20, 0.22, 0.20, 12, [0.95,0.81,0.72], 0, 0); // Face
+  npcHead.box(-0.07, 1.47, 0.185, 0.036, 0.036, 0.02, [0.10,0.09,0.12], 0, 0); // Eyes
+  npcHead.box( 0.07, 1.47, 0.185, 0.036, 0.036, 0.02, [0.10,0.09,0.12], 0, 0);
+
+  const npcHair = new MeshBuilder();
+  npcHair.sph(0, 1.54, -0.03, 0.215, 0.17, 0.215, 12, [1,1,1], 0, 0);
+  npcHair.box(0, 1.45, -0.15, 0.34, 0.26, 0.14, [1,1,1], 0, 0);
+
+  const npcBand = new MeshBuilder();
+  npcBand.cyl(0, 1.56, 0, 0.215, 0.215, 0.065, 12, [0.98,0.96,0.92], 0, 0.2); // Chef hachimaki
+
+  const umb = new MeshBuilder();
+  umb.cyl(0.26, 1.55, 0.08, 0.02, 0.02, 0.98, 6, [0.22,0.22,0.26], 0, 0);
+  umb.cyl(0.26, 2.09, 0.08, 0.70, 0.05, 0.26, 12, [1,1,1], 0, 0.15);
+
+  const ring = new MeshBuilder();
+  ring.cyl(0, 0, 0, 0.38, 0.38, 0.04, 18, [0.55,0.94,1.0], 7, 1.6);
+
+  return {
+    staticData: m.toF32(), lanternData: lanternM.toF32(),
+    bodyData: npcBody.toF32(), apronData: npcApron.toF32(), headData: npcHead.toF32(),
+    hairData: npcHair.toF32(), bandData: npcBand.toF32(), umbData: umb.toF32(), ringData: ring.toF32(),
+    animLanterns
+  };
+}
+
+// ============================================================================
+// 7. WEBGL2 SHADERS (Sky + Textured/Procedural World + Rain Lines + Bloom)
+// ============================================================================
+const SKY_VS = `#version 300 es
+out vec2 vUv;
+void main(){ vec2 p=vec2((gl_VertexID<<1)&2, gl_VertexID&2); vUv=p; gl_Position=vec4(p*2.0-1.0, 0.9999, 1.0); }`;
+
+const SKY_FS = `#version 300 es
+precision highp float;
+in vec2 vUv; out vec4 fragColor;
+uniform vec3 uCamRight, uCamUp, uCamFwd;
+uniform float uAspect, uTanHalfFov, uTime, uAwakening;
+float h21(vec2 p){p=fract(p*vec2(123.34,456.21));p+=dot(p,p+45.32);return fract(p.x*p.y);}
+float n2(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.0-2.0*f);return mix(mix(h21(i),h21(i+vec2(1,0)),f.x),mix(h21(i+vec2(0,1)),h21(i+vec2(1,1)),f.x),f.y);}
+void main(){
+  vec2 ndc = vUv*2.0-1.0;
+  vec3 dir = normalize(uCamFwd + ndc.x*uAspect*uTanHalfFov*uCamRight + ndc.y*uTanHalfFov*uCamUp);
+  float up = clamp(dir.y, 0.0, 1.0);
+  vec3 col = mix(mix(vec3(0.07,0.09,0.18),vec3(0.76,0.40,0.44),uAwakening), mix(vec3(0.018,0.03,0.085),vec3(0.14,0.22,0.44),uAwakening), pow(up,0.55));
+  col += mix(vec3(0.28,0.12,0.18),vec3(0.16,0.18,0.32),smoothstep(-0.6,0.6,dir.x)) * smoothstep(0.35,-0.05,dir.y) * (0.45+0.30*uAwakening);
+  vec3 md = normalize(vec3(0.18, 0.36+uAwakening*0.10, -0.92));
+  float d = max(dot(dir,md),0.0);
+  col += mix(vec3(0.90,0.93,1.0),vec3(1.0,0.85,0.68),uAwakening) * (smoothstep(0.9988,0.9994,d)*1.4 + pow(d,20.0)*0.3 + pow(d,140.0)*0.55);
+  if(dir.y>0.08){
+    vec2 suv=dir.xz/(dir.y+0.35)*42.0; float r=h21(floor(suv));
+    if(r>0.972){ float st=smoothstep(0.16,0.02,length(fract(suv)-0.5))*(0.55+0.45*sin(uTime*(2.0+r*4.0)+r*60.0))*smoothstep(0.08,0.32,dir.y)*(1.0-uAwakening*0.65); col+=vec3(0.92,0.95,1.0)*st*0.9; }
+  }
+  if(dir.y>0.02){
+    vec2 cuv=dir.xz/(dir.y+0.28)*1.5+vec2(uTime*0.014,uTime*0.005);
+    float cl=smoothstep(0.46,0.78,n2(cuv)*0.6+n2(cuv*2.3+4.1)*0.4)*smoothstep(0.02,0.22,dir.y)*0.30;
+    col=mix(col,mix(vec3(0.12,0.14,0.24),vec3(0.92,0.58,0.56),uAwakening),cl);
+  }
+  col = (col*(2.51*col+0.03))/(col*(2.43*col+0.59)+0.14);
+  fragColor = vec4(pow(clamp(col,0.0,1.0),vec3(1.0/2.2)), 1.0);
+}`;
+
+const WORLD_VS = `#version 300 es
+layout(location=0) in vec3 aPos; layout(location=1) in vec3 aNorm;
+layout(location=2) in vec3 aCol; layout(location=3) in vec2 aUv;
+layout(location=4) in float aMat; layout(location=5) in float aEm;
+uniform mat4 uViewProj, uModel; uniform vec3 uTint;
+out vec3 vW, vN, vC; out vec2 vUv; out float vM, vE;
+void main(){
+  vec4 wp = uModel * vec4(aPos, 1.0);
+  vW = wp.xyz; vN = normalize(mat3(uModel)*aNorm); vC = aCol*uTint; vUv = aUv; vM = aMat; vE = aEm;
+  gl_Position = uViewProj * wp;
+}`;
+
+const WORLD_FS = `#version 300 es
+precision highp float;
+in vec3 vW, vN, vC; in vec2 vUv; in float vM, vE;
+out vec4 fragColor;
+uniform sampler2D uAtlas;
+uniform vec3 uCamPos, uLightPos[10], uLightCol[10], uPulsePos;
+uniform float uTime, uAwakening, uPulseAmt;
+float h21(vec2 p){p=fract(p*vec2(234.34,435.345));p+=dot(p,p+34.23);return fract(p.x*p.y);}
+float n2(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.0-2.0*f);return mix(mix(h21(i),h21(i+vec2(1,0)),f.x),mix(h21(i+vec2(0,1)),h21(i+vec2(1,1)),f.x),f.y);}
+void main(){
+  vec3 N = normalize(vN), V = normalize(uCamPos - vW), base = vC;
+  float rough = 0.72, wet = 0.0, em = vE; int mat = int(vM + 0.5);
+
+  if (mat == 10) {
+    // Crisp Procedural Japanese Signage / Shoji / Vending Atlas!
+    vec3 tex = pow(texture(uAtlas, vUv).rgb, vec3(2.2));
+    base = tex * vC;
+    rough = 0.35;
+    if (vW.y < 0.1) { wet = 0.55; rough = 0.16; } // Wet crosswalk paint reflects neon!
+  } else if (mat == 1) {
+    vec2 uv = vW.xz * 1.45; uv.x += mod(floor(uv.y), 2.0) * 0.5;
+    vec2 f = fract(uv);
+    float edge = smoothstep(0.03,0.11,f.x)*smoothstep(0.03,0.11,1.0-f.x)*smoothstep(0.03,0.11,f.y)*smoothstep(0.03,0.11,1.0-f.y);
+    base *= mix(0.44, 0.84 + 0.30*h21(floor(uv)), edge);
+    float pud = smoothstep(0.30, 0.66, n2(vW.xz*0.30 + 2.1));
+    wet = mix(0.38, 0.96, pud) * (1.0 - uAwakening*0.28);
+    rough = mix(0.42, 0.05, wet);
+    if (pud > 0.22 && uAwakening < 0.92) {
+      vec2 ruv = vW.xz * 1.25; vec2 rf = fract(ruv) - 0.5;
+      float ph = fract(uTime*0.88 + h21(floor(ruv))*5.0), d = length(rf);
+      float rg = sin((d-ph*0.45)*44.0)*exp(-abs(d-ph*0.45)*18.0)*(1.0-ph);
+      vec2 g = normalize(rf+0.0001)*rg*0.14*pud*(1.0-uAwakening);
+      N = normalize(N + vec3(g.x, 0.0, g.y));
+    }
+  } else if (mat == 2) {
+    base *= (0.93 + sin(vW.y*22.0 + n2(vW.xz*3.0)*2.5)*0.07) * mix(0.75,1.0,smoothstep(0.02,0.06,abs(fract(vW.x*1.8)-0.5)));
+    rough = 0.62;
+  } else if (mat == 3) {
+    vec2 buv = vec2((vW.x+vW.z)*2.2, vW.y*4.2); buv.x += mod(floor(buv.y),2.0)*0.5;
+    vec2 bf = fract(buv);
+    float mt = smoothstep(0.04,0.10,bf.x)*smoothstep(0.04,0.10,1.0-bf.x)*smoothstep(0.06,0.14,bf.y)*smoothstep(0.06,0.14,1.0-bf.y);
+    base = mix(base*0.46, base*(0.86+0.28*h21(floor(buv))), mt); rough = 0.82;
+  } else if (mat == 4) {
+    vec2 wuv = vec2(fract((vW.x+vW.z)*1.5), fract(vW.y*1.25));
+    float bar = step(0.07,wuv.x)*step(wuv.x,0.93)*step(0.07,wuv.y)*step(wuv.y,0.93);
+    base = mix(vec3(0.09,0.09,0.11), base*(0.72+0.35*wuv.y), bar);
+    em = vE * bar;
+  } else if (mat == 5) {
+    float rib = smoothstep(0.08,0.22,abs(fract(vW.y*12.0)-0.5));
+    base *= mix(0.32,1.15,rib); em = vE*(0.92+0.08*sin(uTime*5.2+vW.x*3.0))*mix(0.4,1.15,rib);
+  } else if (mat == 8) {
+    float w1=sin(vW.z*3.4+uTime*1.9)*cos(vW.x*4.2-uTime*1.4), w2=sin((vW.x+vW.z)*6.0-uTime*2.6);
+    N = normalize(vec3((w1+w2)*0.055, 1.0, (w1-w2)*0.055)); rough=0.05; wet=1.0;
+  } else if (mat == 9) {
+    base *= 0.82 + 0.32*n2(vW.xz*4.2+vW.y*2.5); rough=0.85;
+  }
+
+  float ao = (mat==1||mat==8||(mat==10&&vW.y<0.1)) ? 1.0 : mix(0.34, 1.0, smoothstep(0.0, 1.45, vW.y));
+  vec3 amb = base * mix(mix(vec3(0.028,0.026,0.048),vec3(0.11,0.085,0.095),uAwakening), mix(vec3(0.042,0.062,0.14),vec3(0.20,0.16,0.24),uAwakening), N.y*0.5+0.5) * ao;
+  vec3 Ld = normalize(vec3(0.28,0.65,-0.68)), mc = mix(vec3(0.15,0.22,0.40),vec3(0.58,0.42,0.38),uAwakening);
+  float spP = mix(16.0, 116.0, 1.0-rough);
+  vec3 direct = (base*max(dot(N,Ld),0.0) + vec3(pow(max(dot(N,normalize(Ld+V)),0.0),spP)*(0.10+wet*0.95))) * mc * ao;
+
+  vec3 pt = vec3(0.0); float lb = 0.88 + 0.22*uAwakening;
+  for (int i=0;i<10;i++) {
+    vec3 toL = uLightPos[i] - vW; float d2 = dot(toL,toL);
+    float att = 1.0 / (1.0 + 0.08*d2 + 0.011*d2*d2);
+    vec3 L = toL * inversesqrt(d2 + 0.0001);
+    pt += uLightCol[i] * (base*max(dot(N,L),0.0)*1.1 + vec3(pow(max(dot(N,normalize(L+V)),0.0),spP)*(0.12+wet*2.35))) * att * lb;
+  }
+  if (wet > 0.05) direct += mix(vec3(0.08,0.11,0.24),vec3(0.68,0.38,0.40),uAwakening) * pow(1.0-max(dot(N,V),0.0),3.0) * wet * 0.65;
+  if (uPulseAmt > 0.01) pt += vec3(1.0,0.78,0.62) * exp(-length(vW-uPulsePos)*0.32) * uPulseAmt * (base + 0.4);
+
+  vec3 col = amb + direct + pt + base * em;
+  float dist = length(uCamPos - vW);
+  float fog = 1.0 - exp(-pow(max(0.0, dist-3.0)*mix(0.026,0.017,uAwakening), 1.45));
+  float mist = exp(-max(vW.y,0.0)*0.75)*0.075*smoothstep(3.2,15.0,dist)*(1.0-uAwakening*0.6);
+  col = mix(col, mix(vec3(0.04,0.055,0.12),vec3(0.48,0.32,0.36),uAwakening), clamp(fog+mist,0.0,0.9));
+  col = (col*(2.51*col+0.03))/(col*(2.43*col+0.59)+0.14);
+  fragColor = vec4(pow(clamp(col,0.0,1.0),vec3(1.0/2.2)), 1.0);
+}`;
+
+// Slanted 3D Rain Streak Lines Program (Anime-style raindrops!)
+const RAIN_VS = `#version 300 es
+layout(location=0) in vec3 aP; layout(location=1) in float aA;
+uniform mat4 uViewProj; out float vA;
+void main(){ gl_Position = uViewProj * vec4(aP, 1.0); vA = aA; }`;
+const RAIN_FS = `#version 300 es
+precision highp float; in float vA; out vec4 fragColor;
+void main(){ fragColor = vec4(0.76, 0.86, 1.0, vA); }`;
+
+// Soft Particle & Volumetric Bloom Program
+const PART_VS = `#version 300 es
+layout(location=0) in vec3 aP; layout(location=1) in vec3 aC; layout(location=2) in float aS; layout(location=3) in float aA;
+uniform mat4 uViewProj; uniform float uDpr; out vec3 vC; out float vA;
+void main(){ vec4 cl = uViewProj*vec4(aP,1.0); gl_Position=cl; gl_PointSize=clamp((aS*uDpr*18.0)/max(cl.w,0.6),1.5,115.0); vC=aC; vA=aA; }`;
+const PART_FS = `#version 300 es
+precision highp float; in vec3 vC; in float vA; out vec4 fragColor;
+void main(){ float r=length(gl_PointCoord-0.5); if(r>0.5) discard; fragColor=vec4(vC, pow(clamp(1.0-r*2.0,0.0,1.0),2.1)*vA); }`;
+
+const canvas = document.getElementById('glCanvas');
+const gl = canvas.getContext('webgl2', { antialias: true, alpha: false });
+if (!gl) { document.body.innerHTML = '<div style="padding:40px;color:#fff;">浏览器不支持 WebGL2。</div>'; throw new Error('No WebGL2'); }
+
+function mkProg(vs, fs) {
+  const c = (t, s) => { const sh=gl.createShader(t); gl.shaderSource(sh,s); gl.compileShader(sh); if(!gl.getShaderParameter(sh,gl.COMPILE_STATUS)) throw new Error(gl.getShaderInfoLog(sh)); return sh; };
+  const p = gl.createProgram(); gl.attachShader(p,c(gl.VERTEX_SHADER,vs)); gl.attachShader(p,c(gl.FRAGMENT_SHADER,fs)); gl.linkProgram(p);
+  if (!gl.getProgramParameter(p,gl.LINK_STATUS)) throw new Error(gl.getProgramInfoLog(p)); return p;
+}
+function mkVAO(f32) {
+  const vao=gl.createVertexArray(), vbo=gl.createBuffer();
+  gl.bindVertexArray(vao); gl.bindBuffer(gl.ARRAY_BUFFER,vbo); gl.bufferData(gl.ARRAY_BUFFER,f32,gl.STATIC_DRAW);
+  const st = 13 * 4;
+  gl.enableVertexAttribArray(0); gl.vertexAttribPointer(0,3,gl.FLOAT,false,st,0);
+  gl.enableVertexAttribArray(1); gl.vertexAttribPointer(1,3,gl.FLOAT,false,st,12);
+  gl.enableVertexAttribArray(2); gl.vertexAttribPointer(2,3,gl.FLOAT,false,st,24);
+  gl.enableVertexAttribArray(3); gl.vertexAttribPointer(3,2,gl.FLOAT,false,st,36);
+  gl.enableVertexAttribArray(4); gl.vertexAttribPointer(4,1,gl.FLOAT,false,st,44);
+  gl.enableVertexAttribArray(5); gl.vertexAttribPointer(5,1,gl.FLOAT,false,st,48);
+  gl.bindVertexArray(null); return { vao, count: f32.length/13 };
+}
+
+const atlasTex = createJapaneseAtlasTexture(gl);
+const skyProg = mkProg(SKY_VS, SKY_FS);
+const worldProg = mkProg(WORLD_VS, WORLD_FS);
+const rainProg = mkProg(RAIN_VS, RAIN_FS);
+const partProg = mkProg(PART_VS, PART_FS);
+
+const geo = buildTokyoWorld();
+const mStatic = mkVAO(geo.staticData), mLantern = mkVAO(geo.lanternData);
+const mBody = mkVAO(geo.bodyData), mApron = mkVAO(geo.apronData), mHead = mkVAO(geo.headData);
+const mHair = mkVAO(geo.hairData), mBand = mkVAO(geo.bandData), mUmb = mkVAO(geo.umbData), mRing = mkVAO(geo.ringData);
+
+// Rain streak line buffer (260 slanted streaks = 520 vertices)
+const RAIN_COUNT = 260, rainDrops = [], rainBuf = new Float32Array(RAIN_COUNT * 2 * 4);
+for (let i=0;i<RAIN_COUNT;i++) rainDrops.push({ x:(Math.random()-0.5)*46, y:Math.random()*13, z:(Math.random()-0.5)*20, sp:12+Math.random()*5 });
+const rVAO = gl.createVertexArray(), rVBO = gl.createBuffer();
+gl.bindVertexArray(rVAO); gl.bindBuffer(gl.ARRAY_BUFFER, rVBO); gl.bufferData(gl.ARRAY_BUFFER, rainBuf.byteLength, gl.DYNAMIC_DRAW);
+gl.enableVertexAttribArray(0); gl.vertexAttribPointer(0,3,gl.FLOAT,false,16,0);
+gl.enableVertexAttribArray(1); gl.vertexAttribPointer(1,1,gl.FLOAT,false,16,12);
+gl.bindVertexArray(null);
+
+// Soft Particle & Bloom buffer
+const MAX_P = 420, pBuf = new Float32Array(MAX_P * 8);
+const pVAO = gl.createVertexArray(), pVBO = gl.createBuffer();
+gl.bindVertexArray(pVAO); gl.bindBuffer(gl.ARRAY_BUFFER, pVBO); gl.bufferData(gl.ARRAY_BUFFER, pBuf.byteLength, gl.DYNAMIC_DRAW);
+gl.enableVertexAttribArray(0); gl.vertexAttribPointer(0,3,gl.FLOAT,false,32,0);
+gl.enableVertexAttribArray(1); gl.vertexAttribPointer(1,3,gl.FLOAT,false,32,12);
+gl.enableVertexAttribArray(2); gl.vertexAttribPointer(2,1,gl.FLOAT,false,32,24);
+gl.enableVertexAttribArray(3); gl.vertexAttribPointer(3,1,gl.FLOAT,false,32,28);
+gl.bindVertexArray(null);
+
+const BLOOM_HALOS = [
+  [-18.2,4.0,-4.0,1,.76,.42,18],[-10.6,4.0,-4.0,1,.72,.38,18],[4.4,4.0,-4.0,1,.64,.34,18],[11.2,4.0,-4.0,1,.72,.42,18],
+  [19.8,4.0,-4.0,1,.76,.48,18],[-17.4,4.0,4.1,1,.66,.46,18],[-5.0,4.0,4.1,1,.72,.38,18],[5.8,4.0,4.1,1,.68,.38,18],[19.2,4.0,4.1,.95,.82,.56,18],
+  [-2.6,1.35,-3.1,1,.72,.38,12],[-2.6,1.35,3.1,1,.72,.38,12],[2.6,1.35,-3.1,1,.72,.38,12],[2.6,1.35,3.1,1,.72,.38,12],
+  [-9.2,2.6,-5.7,1,.34,.18,16],[-5.6,2.6,-5.7,1,.34,.18,16],[5.3,2.6,-6.1,1,.32,.18,16],[9.7,2.6,-6.1,1,.32,.18,16],
+  [19.0,1.62,-5.6,.42,.92,1,24],[15.4,3.25,-5.3,.82,.96,1,22],[-10.4,1.4,6.1,1,.68,.32,14]
+];
+const LIGHT_POS = new Float32Array([
+  -15.2,3.0,-6.0, -7.4,2.8,-5.8, -12.2,2.5,6.0, -7.2,2.4,5.8, -2.6,2.2,2.5,
+    2.6,2.2,-2.5,  7.5,2.9,-5.8,  15.4,3.0,-5.8, 19.0,2.3,-5.4, 15.8,2.6,6.0
+]);
+const LIGHT_COL = new Float32Array([
+  2.2,1.38,0.68, 2.3,0.92,0.48, 2.1,1.08,0.95, 1.85,1.18,0.62, 1.45,1.0,0.55,
+  1.45,1.0,0.55, 2.4,0.90,0.46, 1.8,2.15,2.35, 0.70,2.0,2.45,  1.25,1.72,1.42
+]);
+
+const particles = [];
+for (let i=0;i<90;i++) particles.push({ k:'sakura', x:-20+Math.random()*16, y:0.4+Math.random()*6.5, z:0.5+Math.random()*9, vx:0.32+Math.random()*0.38, vy:-0.40-Math.random()*0.30, vz:(Math.random()-0.5)*0.38, ph:Math.random()*6.28, sz:4.4, c:[1.0,0.68,0.84] });
+for (let i=0;i<60;i++) particles.push({ k:'mote', x:(Math.random()-0.5)*42, y:0.6+Math.random()*4.2, z:(Math.random()-0.5)*14, ph:Math.random()*6.28, sz:3.5, c:Math.random()<0.5?[1,0.80,0.48]:[0.52,0.94,1] });
+for (let i=0;i<42;i++) {
+  const o = i<14 ? [6.8,1.42,-5.8] : i<28 ? [-7.9,1.42,-5.8] : [-14.4,1.45,-5.8];
+  particles.push({ k:'steam', o, lf:Math.random(), sz:5.8, c:[0.92,0.94,0.98] });
+}
+const bursts = [];
+function spawnBurst(pos, col=[1,0.74,0.82]) {
+  for (let i=0;i<36;i++) {
+    const a=Math.random()*6.283, sp=0.8+Math.random()*2.6;
+    bursts.push({ x:pos[0], y:pos[1]+1.0, z:pos[2], vx:Math.cos(a)*sp, vy:1.2+Math.random()*2.5, vz:Math.sin(a)*sp, lf:1.0, c:col });
+  }
+}
+
+// ============================================================================
+// 8. ZERO-DRAG MOUSE-LOOK CAMERA (Free Mouse Follow + Optional 360° Pointer Lock!)
+// ============================================================================
+const cam = {
+  pos: [-0.8, 2.25, 2.8], yaw: 0.35, pitch: -0.06,
+  targetPos: null, targetYaw: 0, targetPitch: 0, startPos: null, startYaw: 0, startPitch: 0, glideT: 1,
+  fov: 55*Math.PI/180, walkBob: 0, stepAcc: 0,
+  right: [1,0,0], up: [0,1,0], fwd: [0,0,-1], viewProj: mat4Id(),
+  mouseFollow: true, // Zero-drag smooth mouse-look enabled by default!
+  lastPtrX: null, lastPtrY: null, edgeTurn: 0
+};
+function glideTo(pos, look) {
+  cam.startPos = [...cam.pos]; cam.startYaw = cam.yaw; cam.startPitch = cam.pitch;
+  cam.targetPos = [...pos];
+  const d = vNorm(vSub(look, pos));
+  cam.targetYaw = Math.atan2(d[0], -d[2]);
+  cam.targetPitch = Math.asin(Math.max(-0.78, Math.min(0.78, d[1])));
+  let dy = cam.targetYaw - cam.startYaw;
+  while (dy > Math.PI) dy -= Math.PI*2; while (dy < -Math.PI) dy += Math.PI*2;
+  cam.targetYaw = cam.startYaw + dy;
+  cam.glideT = 0;
+}
+
+const state = {
+  cards: [], deckMode: 'demo', deckLabel: '日语生活词库 (30)',
+  masteredToday: 0, dailyGoal: 12,
+  awakening: 0.10, targetAwakening: 0.10,
+  pulsePos: [0,1,0], pulseAmt: 0,
+  heldItem: null, recentEvents: [],
+  activeNpc: null, activeMissionCards: [], histories: {},
+  showFurigana: true, autoSpeak: true, sending: false,
+  hoveredTarget: null, nearTarget: null, fpsLocked: false
+};
+
+function loadDemoDeck() {
+  let saved = {};
+  try { saved = JSON.parse(localStorage.getItem('loci_v3_jp_progress') || '{}'); } catch (_) {}
+  state.cards = DEMO_CARDS.map(c => ({ ...c, due: saved[c.id] !== false }));
+  state.masteredToday = saved._count || 0;
+  state.dailyGoal = Math.min(12, state.cards.length);
+  state.deckMode = 'demo';
+  state.deckLabel = '日语生活词库 (30)';
+  updateTopProgress();
+}
+function saveProgress() {
+  if (state.deckMode !== 'demo') return;
+  const o = { _count: state.masteredToday };
+  for (const c of state.cards) o[c.id] = c.due;
+  try { localStorage.setItem('loci_v3_jp_progress', JSON.stringify(o)); } catch (_) {}
+}
+
+let toastT = null;
+function showToast(msg) {
+  const el = document.getElementById('toast');
+  el.textContent = msg; el.classList.add('show');
+  clearTimeout(toastT); toastT = setTimeout(() => el.classList.remove('show'), 3000);
+}
+
+function updateTopProgress() {
+  document.getElementById('progLabel').textContent = `${state.masteredToday} / ${state.dailyGoal}`;
+  const pct = Math.min(1, state.masteredToday / Math.max(1, state.dailyGoal));
+  document.getElementById('progFill').style.width = `${Math.round(pct*100)}%`;
+  state.targetAwakening = 0.10 + pct * 0.90;
+  sound.setAwakening(pct);
+  document.getElementById('ankiStatusLabel').textContent = state.deckLabel;
+  document.getElementById('ankiDot').classList.toggle('ok', state.deckMode === 'anki');
+  renderMissionList();
+}
+function updateAiStatusUI() {
+  const live = ai.isLive();
+  document.getElementById('aiDot').classList.toggle('ok', live);
+  document.getElementById('aiStatusLabel').textContent = live ? `⚡ ${ai.model}` : 'DeepSeek 离线体验';
+  const tag = document.getElementById('chatEngineTag');
+  if (tag) { tag.textContent = live ? `⚡ ${ai.model}` : '离线体验 · 接入 DeepSeek'; tag.classList.toggle('offline', !live); }
+}
+function renderMissionList() {
+  const el = document.getElementById('missionList');
+  el.innerHTML = DAILY_MISSIONS.map(m =>
+    `<div class="ms-item ${m.done?'done':''}" data-mid="${m.id}"><span>${m.done?'✅':m.icon}</span><span>${esc(m.text)}</span></div>`
+  ).join('');
+  el.querySelectorAll('.ms-item').forEach(r => r.addEventListener('click', () => {
+    const m = DAILY_MISSIONS.find(x => x.id === r.dataset.mid);
+    if (m) { sound.init(); glideTo(m.goto, m.look); }
+  }));
+}
+function completeMission(id) { const m = DAILY_MISSIONS.find(x=>x.id===id); if (m && !m.done) { m.done = true; renderMissionList(); } }
+
+function setHeldItem(it) {
+  state.heldItem = it;
+  const hb = document.getElementById('handBar'), ch = document.getElementById('chatHeldBar');
+  if (it) {
+    document.getElementById('handText').innerHTML = `🖐 手持：${it.icon} ${renderRuby(it.name)} <span style="opacity:.7">(${esc(it.cn)})</span>`;
+    hb.classList.add('show');
+    document.getElementById('chatHeldLabel').innerHTML = `🖐 手持：${it.icon} ${renderRuby(it.name)} (${esc(it.cn)})`;
+    ch.classList.add('show');
+  } else { hb.classList.remove('show'); ch.classList.remove('show'); }
+}
+function recordWorldEvent(t) { state.recentEvents.push(t); if (state.recentEvents.length > 4) state.recentEvents.shift(); }
+
+function interactWithItem(it) {
+  sound.init(); sound.playSfx(it.sfx); sound.speak(it.name, 0.94);
+  state.pulsePos = [...it.pos]; state.pulseAmt = 0.85;
+  spawnBurst([it.pos[0], it.pos[1]-0.4, it.pos[2]], [1,0.72,0.84]);
+
+  if (it.id === 'vending') {
+    setHeldItem({ id:'corn_soup', name:'あったかコーンポタージュ', cn:'自贩机热玉米浓汤', icon:'🥤' });
+    recordWorldEvent('自販機で「あったかコーンポタージュ」を買った');
+    completeMission('m_vending');
+    showToast('🥤 ガタン！获得「あったかコーンポタージュ（热玉米浓汤）」— 带去和店员聊聊吧');
+    return;
+  }
+  if (it.id === 'ticket_machine') {
+    setHeldItem({ id:'ticket', name:'新宿行[しんじゅくゆ]き切符[きっぷ]', cn:'新宿方向电车票', icon:'🎫' });
+    recordWorldEvent('券売機で新宿行きの切符を買った');
+    showToast('🎫 ピッ！已买到「新宿行き切符（电车票）」，拿去问健太末班车吧');
+    return;
+  }
+  if (it.id === 'microwave') {
+    if (state.heldItem?.id === 'bento') {
+      state.heldItem.name = '熱々[あつあつ]の唐揚[からあ]げ弁当[べんとう]';
+      state.heldItem.cn = '刚加热好的炸鸡便当';
+      setHeldItem(state.heldItem);
+      recordWorldEvent('コンビニの電子レンジで唐揚げ弁当を温めた');
+      showToast('📦 チン！炸鸡便当加热完毕！拿去收银台找美咲结账吧');
+    } else showToast('📦 先从旁边货架拿起「🍱 唐揚げ弁当」再来微波炉加热吧');
+    return;
+  }
+  if (it.id === 'postbox' && state.heldItem?.id === 'ehagaki') {
+    setHeldItem(null); recordWorldEvent('赤い丸型ポストに桜の絵葉書を投函した');
+    showToast('📮 桜の絵葉書を投函しました！明信片已投进昭和红邮筒');
+    return;
+  }
+  if (it.id === 'register') { openNpcChat(NPC_MAP.misaki); return; }
+  if (it.id === 'black_cat') { recordWorldEvent('路地裏の黒猫クロを撫でた'); showToast(`🐈‍⬛ ${stripPlain(it.note)}`); return; }
+  if (it.id === 'shrine_bell') { recordWorldEvent('桜の小社の鈴を鳴らして参拝した'); showToast(`🔔 ${stripPlain(it.note)}`); return; }
+
+  if (it.pickable) {
+    setHeldItem(it);
+    recordWorldEvent(`「${stripPlain(it.name)}」を手に取った`);
+    showToast(`${it.icon} 已拿起「${stripPlain(it.name)} · ${it.cn}」— 带去和附近 NPC 用日语聊吧`);
+  } else {
+    recordWorldEvent(`「${stripPlain(it.name)}」を見た`);
+    showToast(`${it.icon} ${stripPlain(it.name)} (${it.cn})：${stripPlain(it.note)}`);
+  }
+}
+
+// ============================================================================
+// 9. JAPANESE AI NPC CONVERSATION + DEEPSEEK JSON + OPTION B COACHING + ANKI
+// ============================================================================
+function pickMissionCards(npc) {
+  const due = state.cards.filter(c => c.due);
+  const pool = due.length ? due : state.cards;
+  return pool.map(c => {
+    const h = `${stripPlain(c.front)} ${c.meaning}`;
+    return { c, s: (npc.keywords.some(k => h.includes(k)) ? 2.5 : 0) + Math.random() };
+  }).sort((a,b) => b.s - a.s).slice(0, 4).map(x => x.c);
+}
+
+function renderAnkiChips() {
+  const wrap = document.getElementById('chatAnkiChips');
+  wrap.innerHTML = state.activeMissionCards.map(c => {
+    const ok = !c.due;
+    return `<button class="anki-chip ${ok?'mastered':''}" data-cid="${esc(c.id)}" title="点击偷看释义并听发音">${ok?'✓ ':''}${renderRuby(c.front)}</button>`;
+  }).join('');
+  wrap.querySelectorAll('.anki-chip').forEach(btn => btn.addEventListener('click', () => {
+    const c = state.activeMissionCards.find(x => x.id === btn.dataset.cid);
+    if (!c) return;
+    sound.speak(c.front, 0.90);
+    showToast(`📖 ${stripPlain(c.front)} ${c.sub?`(${c.sub})`:''} — ${c.meaning}`);
+  }));
+}
+
+async function markCardMastered(card, ease=3) {
+  if (!card) return;
+  const wasDue = card.due;
+  if (ease >= 3) {
+    card.due = false;
+    if (wasDue) state.masteredToday += 1;
+    sound.playMastered();
+    if (state.activeNpc) { state.pulsePos = [...state.activeNpc.pos]; state.pulseAmt = 1.4; spawnBurst(state.activeNpc.pos, [0.45,0.96,0.68]); }
+  }
+  saveProgress(); updateTopProgress(); renderAnkiChips();
+  if (card.isAnki && card.ankiCardId && ai.autoSyncAnki) {
+    try { await anki.answer(card.ankiCardId, ease); } catch (_) {}
+  }
+}
+
+function renderChatHistory() {
+  const npc = state.activeNpc; if (!npc) return;
+  const box = document.getElementById('chatMessages');
+  box.innerHTML = '';
+  for (const m of (state.histories[npc.id] || [])) {
+    const wrap = document.createElement('div'); wrap.className = `msg-wrap ${m.role}`;
+    const bub = document.createElement('div'); bub.className = 'bubble';
+    bub.innerHTML = `<div>${m.role==='npc' ? renderRuby(m.text) : esc(m.text)}</div>`;
+    if (m.role === 'npc') {
+      const tools = document.createElement('div'); tools.className = 'bubble-tools';
+      tools.innerHTML = `<button class="b-tool" data-a="sp">🔊 朗读</button><button class="b-tool" data-a="sl">🐢 慢速</button>${m.cn?'<button class="b-tool" data-a="tr">译 中文</button>':''}`;
+      bub.appendChild(tools);
+      if (m.cn) {
+        const tr = document.createElement('div'); tr.className = 'trans-line'; tr.textContent = m.cn; bub.appendChild(tr);
+        tools.querySelector('[data-a="tr"]').addEventListener('click', () => tr.classList.toggle('show'));
+      }
+      tools.querySelector('[data-a="sp"]').addEventListener('click', () => sound.speak(m.text, 0.95));
+      tools.querySelector('[data-a="sl"]').addEventListener('click', () => sound.speak(m.text, 0.68));
+    }
+    wrap.appendChild(bub);
+    if (m.role === 'npc' && (m.coaching || m.better || (m.hits && m.hits.length))) {
+      const strip = document.createElement('div'); strip.className = 'coach-strip';
+      let html = '';
+      if (m.better) html += `<div>✨ <strong>更自然的说法：</strong><span class="coach-better">${renderRuby(m.better)}</span></div>`;
+      if (m.coaching) html += `<div style="opacity:.92">${m.better?'💡 ':'✨ '}${esc(m.coaching)}</div>`;
+      if (m.hits && m.hits.length) {
+        html += `<div class="coach-anki-hit">🎯 命中 Anki 词：` + m.hits.map(cid => {
+          const c = state.cards.find(x => x.id === cid);
+          return c ? `<span>✓ ${esc(stripPlain(c.front))}</span>` : '';
+        }).join(' · ') + (state.deckMode==='anki'&&ai.autoSyncAnki ? ' <span style="opacity:.8">(已同步良好)</span>' : ' <span style="opacity:.8">(已记掌握)</span>') + `</div>`;
+      }
+      strip.innerHTML = html;
+      wrap.appendChild(strip);
+    }
+    box.appendChild(wrap);
+  }
+  box.scrollTop = box.scrollHeight;
+}
+
+function renderSparks(sparks) {
+  const row = document.getElementById('chatSparks');
+  row.innerHTML = (sparks||[]).slice(0,3).map(s => `<button class="spark-chip">${esc(stripPlain(s))}</button>`).join('');
+  row.querySelectorAll('.spark-chip').forEach(b => b.addEventListener('click', () => {
+    document.getElementById('chatInput').value = b.textContent;
+    sendUserMessage();
+  }));
+}
+
+function openNpcChat(npc) {
+  sound.init();
+  if (document.pointerLockElement) document.exitPointerLock();
+  state.activeNpc = npc;
+  glideTo(npc.camPos, npc.lookAt);
+
+  if (npc.id === 'ren') completeMission('m_kissaten');
+  if (npc.id === 'misaki' && state.heldItem?.id === 'bento') completeMission('m_bento');
+  if (npc.id === 'kenta') completeMission('m_station');
+  if (npc.id === 'yuki') completeMission('m_cat');
+
+  const panel = document.getElementById('chatPanel');
+  panel.classList.toggle('hide-furi', !state.showFurigana);
+  document.getElementById('chatAva').textContent = npc.icon;
+  document.getElementById('chatNpcName').textContent = npc.name;
+  document.getElementById('chatNpcRole').textContent = npc.role;
+
+  state.activeMissionCards = pickMissionCards(npc);
+  renderAnkiChips(); setHeldItem(state.heldItem); updateAiStatusUI();
+
+  if (!state.histories[npc.id]) {
+    let greet = npc.greeting, greetCn = npc.greetingCn;
+    if (state.heldItem) {
+      greet = `あ、${state.heldItem.name}を持[も]ってるんですね！${npc.greeting}`;
+      greetCn = `呀，你手里拿着${state.heldItem.cn}呢！${npc.greetingCn}`;
+    }
+    state.histories[npc.id] = [{ role:'npc', text:greet, cn:greetCn, coaching:'直接用日语自由回复吧！把上方 Anki 词自然聊进对话里，就会自动触发掌握与逐句纠偏。' }];
+  }
+  renderChatHistory(); renderSparks(npc.sparks);
+  panel.classList.add('open'); document.body.classList.add('chat-open');
+  updateNpcPinHighlights();
+  if (state.autoSpeak) { const last = state.histories[npc.id].at(-1); if (last?.role==='npc') setTimeout(()=>sound.speak(last.text, 0.95), 220); }
+  setTimeout(() => document.getElementById('chatInput').focus(), 240);
+}
+function closeNpcChat() {
+  document.getElementById('chatPanel').classList.remove('open');
+  document.body.classList.remove('chat-open');
+  state.activeNpc = null;
+  updateNpcPinHighlights();
+}
+
+function detectAnkiLocal(text, cards) {
+  const hits = [];
+  for (const c of cards) {
+    const p = stripPlain(c.front);
+    if (!p) continue;
+    if (text.includes(p) || (p.length >= 3 && text.includes(p.slice(0, p.length-1)))) hits.push(c.id);
+  }
+  return hits;
+}
+
+function offlineJapaneseReply(npc, text) {
+  const hits = detectAnkiLocal(text, state.activeMissionCards);
+  const unused = state.activeMissionCards.filter(c => c.due && !hits.includes(c.id));
+  const nxt = unused[0], held = state.heldItem;
+  let better = '', coaching = '很自然的日语！试着把上方还没点亮的 Anki 词顺手用进下一句吧。';
+  if (/買いたいですが|ほしいですが/.test(text)) {
+    better = text.replace('買いたいですが', '買[か]いたいんですが').replace('ほしいですが', 'ほしいんですが');
+    coaching = '口语里用「〜んですが」比「〜ですが」更柔和礼貌，非常适合日本店面交流！';
+  } else if (!/[\u3040-\u30ff]/.test(text) && /[\u4e00-\u9fff]/.test(text)) {
+    better = held ? `この${held.name}をお願[ねが]いします！` : '雨[あめ]の夜[よる]はなんだか落[お]ち着[つ]きますね。';
+    coaching = '直接输入日语试试看！上面为你准备了一句地道参考说法。';
+  } else if (hits.length) coaching = '非常棒！你在真实日语对话里自然用出了目标词汇！';
+
+  let reply = `なるほど、いいですね！雨[あめ]の灯火横丁[ともしびよこちょう]って落[お]ち着[つ]きますよね。${nxt?`よかったら次[つぎ]は「${nxt.front}」も使[つか]ってみてくださいね！`:''}`;
+  let cn = `原来如此，真不错呀！雨夜里的灯火横丁特别让人安心呢。`;
+  if (held && /これ|温|弁当|おにぎり|珈琲|プリン|ラーメン|切符|コーン/.test(text)) {
+    reply = `はい、${held.name}ですね！かしこまりました。雨[あめ]で冷[ひ]えますから、ゆっくりひと息[いき]ついてくださいね。`;
+    cn = `好的，是${held.cn}对吧！没问题。雨天很凉，慢慢歇口气吧。`;
+  }
+  const sparks = unused.slice(0,2).map(c => `${stripPlain(c.front)}ってこういう時に使いますよね！`)
+    .concat([held ? `この${stripPlain(held.name)}をお願いします！` : 'おすすめのメニューはありますか？']);
+  return { reply, translation:cn, better_version:better, coaching, matched_anki_ids:hits, quick_sparks:sparks };
+}
+
+async function sendUserMessage(override=null) {
+  const npc = state.activeNpc; if (!npc || state.sending) return;
+  const inp = document.getElementById('chatInput');
+  const text = (override ?? inp.value).trim();
+  if (!text) return; if (!override) inp.value = '';
+  sound.init();
+  const hist = state.histories[npc.id]; hist.push({ role:'user', text }); renderChatHistory();
+  state.sending = true; const sb = document.getElementById('btnSend'); sb.disabled = true; sb.textContent = '...';
+
+  try {
+    let res;
+    if (ai.isLive()) {
+      const targetList = state.activeMissionCards.map(c => ({ id:c.id, word:stripPlain(c.front), meaning:c.meaning, status:c.due?'due':'mastered' }));
+      const sys = `You are ${npc.name} (${npc.role}) inside a rainy 3D Tokyo night alley (東京・灯火横丁).
+Persona: ${npc.persona}
+Language: Natural spoken Japanese. Attach bracket furigana ONLY directly after Kanji characters (e.g. 小銭[こぜに], 温[あたた]める). NEVER put brackets after katakana or hiragana.
+World state:
+- Player is holding: ${state.heldItem ? `${stripPlain(state.heldItem.name)} (${state.heldItem.cn})` : 'nothing'}.
+- Player recent actions: ${state.recentEvents.length ? state.recentEvents.join('; ') : 'just walked up'}.
+- Active Anki target words: ${JSON.stringify(targetList)}.
+
+Rules:
+1. Stay 100% in character (1–3 natural spoken Japanese sentences). React naturally to what the player said and any held item.
+2. Provide lightweight inline coaching in Chinese (<=45 chars) in "coaching", and if the player's last message can sound more natural (or was Chinese), put 1 concise native Japanese rewrite in "better_version" (Kanji-only furigana).
+3. "matched_anki_ids": STRICTLY include ONLY target card "id"s that the PLAYER actually used (or conjugated) in the player's latest message! NEVER include words that only YOU introduced in this reply. If none, return [].
+4. "quick_sparks": Array of 3 short natural Japanese reply ideas (PLAIN text, NO brackets at all) that weave in remaining due target words.
+Respond STRICTLY as a single valid JSON object with keys: reply, translation, better_version, coaching, matched_anki_ids, quick_sparks.`;
+
+      const msgs = [{ role:'system', content:sys }];
+      for (const m of hist.slice(-10)) msgs.push({ role: m.role==='user'?'user':'assistant', content: m.role==='user'?m.text:stripPlain(m.text) });
+      res = await ai.callLLM(msgs);
+    } else {
+      await new Promise(r => setTimeout(r, 300));
+      res = offlineJapaneseReply(npc, text);
+    }
+
+    const valid = new Set(state.activeMissionCards.map(c => c.id));
+    const localHits = detectAnkiLocal(text, state.activeMissionCards);
+    const hits = [...new Set([...(Array.isArray(res.matched_anki_ids)?res.matched_anki_ids:[]), ...localHits])].filter(id => valid.has(id));
+    for (const cid of hits) { const c = state.cards.find(x => x.id === cid); if (c?.due) await markCardMastered(c, 3); }
+
+    const replyText = res.reply || 'なるほど、いいですね！';
+    hist.push({ role:'npc', text:replyText, cn:res.translation||'', better:res.better_version||'', coaching:res.coaching||'', hits });
+    renderChatHistory();
+    if (Array.isArray(res.quick_sparks) && res.quick_sparks.length) renderSparks(res.quick_sparks);
+    if (state.autoSpeak) sound.speak(replyText, 0.95);
+  } catch (err) {
+    showToast(`DeepSeek 调用异常：${err.message}（已回退离线回复）`);
+    const fb = offlineJapaneseReply(npc, text);
+    hist.push({ role:'npc', text:fb.reply, cn:fb.translation, better:fb.better_version, coaching:`接口异常：${err.message}`, hits:fb.matched_anki_ids });
+    renderChatHistory();
+  } finally {
+    state.sending = false; sb.disabled = false; sb.textContent = '发送'; inp.focus();
+  }
+}
+
+// ============================================================================
+// 10. ZERO-DRAG MOUSE LOOK, POINTER LOCK FPS, RAYCASTING & MINIMAP
+// ============================================================================
+const pinLayer = document.getElementById('pinLayer');
+const npcPins = {};
+for (const n of NPCS) {
+  const el = document.createElement('div'); el.className = 'npc-pin';
+  el.innerHTML = `<span>${n.icon}</span><span>${n.name.split('（')[0]}</span><span class="npc-role">${n.role.split('·')[0].trim()}</span><span class="npc-chat-dot">会話</span>`;
+  el.addEventListener('click', e => { e.stopPropagation(); openNpcChat(n); });
+  pinLayer.appendChild(el); npcPins[n.id] = el;
+}
+function updateNpcPinHighlights() { for (const n of NPCS) npcPins[n.id].classList.toggle('active', state.activeNpc?.id===n.id); }
+
+function raycastAtScreen(clientX, clientY) {
+  const rect = canvas.getBoundingClientRect();
+  const nx = ((clientX - rect.left)/rect.width)*2 - 1, ny = 1 - ((clientY - rect.top)/rect.height)*2;
+  const asp = rect.width/Math.max(1,rect.height), tanH = Math.tan(cam.fov*0.5);
+  const rd = vNorm(vAdd(cam.fwd, vAdd(vScale(cam.right, nx*asp*tanH), vScale(cam.up, ny*tanH))));
+  let best = null, bestT = 22;
+  const test = (center, radius, obj) => {
+    const oc = vSub(cam.pos, center), b = vDot(oc, rd), c = vDot(oc, oc) - radius*radius, disc = b*b - c;
+    if (disc >= 0) { const t = -b - Math.sqrt(disc); if (t > 0.3 && t < bestT) { bestT = t; best = obj; } }
+  };
+  for (const n of NPCS) test([n.pos[0], n.pos[1]+1.05, n.pos[2]], 0.95, { type:'npc', obj:n });
+  for (const it of ITEMS) test(it.pos, it.r, { type:'item', obj:it });
+  return best;
+}
+
+function updateHoverTooltip(hit, sx, sy) {
+  state.hoveredTarget = hit;
+  canvas.classList.toggle('hovering', !!hit);
+  document.body.classList.toggle('aim-hit', !!hit);
+  const tip = document.getElementById('hoverTip');
+  if (hit) {
+    tip.style.left = `${sx}px`; tip.style.top = `${sy}px`;
+    if (hit.type === 'item') {
+      const it = hit.obj;
+      document.getElementById('htIcon').textContent = it.icon;
+      document.getElementById('htName').innerHTML = renderRuby(it.name);
+      document.getElementById('htCn').textContent = it.cn;
+      document.getElementById('htAct').textContent = it.actionText || (it.pickable ? '点击拿起' : '点击互动');
+    } else {
+      const n = hit.obj;
+      document.getElementById('htIcon').textContent = n.icon;
+      document.getElementById('htName').textContent = n.name;
+      document.getElementById('htCn').textContent = n.role;
+      document.getElementById('htAct').textContent = '点击开始日语对话';
+    }
+    tip.classList.add('show');
+  } else {
+    tip.classList.remove('show');
+  }
+}
+
+function isAnyModalOrChatOpen() {
+  return !!(state.activeNpc || document.getElementById('aiModal').classList.contains('open') || document.getElementById('ankiModal').classList.contains('open'));
+}
+
+// Pointer Lock state listener
+document.addEventListener('pointerlockchange', () => {
+  state.fpsLocked = (document.pointerLockElement === canvas);
+  document.body.classList.toggle('fps-locked', state.fpsLocked);
+  if (!state.fpsLocked) { cam.lastPtrX = null; cam.lastPtrY = null; cam.edgeTurn = 0; }
+  const btn = document.getElementById('btnMouseMode');
+  btn.textContent = state.fpsLocked ? '🎯 360°视角已锁定 (Esc)' : (cam.mouseFollow ? '👁️ 鼠标随动' : '⏸️ 视角暂停');
+});
+
+// Zero-drag mouse-look: works BOTH in unlocked cursor-follow mode AND in 360° Pointer Lock FPS mode!
+window.addEventListener('mousemove', e => {
+  if (isAnyModalOrChatOpen()) {
+    cam.lastPtrX = null; cam.lastPtrY = null; cam.edgeTurn = 0;
+    document.getElementById('hoverTip').classList.remove('show');
+    return;
+  }
+
+  if (state.fpsLocked) {
+    // Pure raw 360° FPS mouse look!
+    cam.glideT = 1;
+    cam.yaw += (e.movementX || 0) * 0.0024;
+    cam.pitch = Math.max(-0.68, Math.min(0.68, cam.pitch - (e.movementY || 0) * 0.0020));
+    const hit = raycastAtScreen(window.innerWidth * 0.5, window.innerHeight * 0.5);
+    updateHoverTooltip(hit, window.innerWidth * 0.5, window.innerHeight * 0.5 - 16);
+    return;
+  }
+
+  // Unlocked Zero-Drag Mouse-Follow mode (only when hovering the 3D canvas!)
+  if (e.target !== canvas) {
+    cam.lastPtrX = null; cam.lastPtrY = null; cam.edgeTurn = 0;
+    document.getElementById('hoverTip').classList.remove('show');
+    return;
+  }
+
+  if (cam.mouseFollow) {
+    if (cam.lastPtrX !== null) {
+      const dx = e.clientX - cam.lastPtrX, dy = e.clientY - cam.lastPtrY;
+      // Ignore huge teleport jumps (e.g. re-entering window)
+      if (Math.hypot(dx, dy) < 120) {
+        cam.glideT = 1;
+        cam.yaw += dx * 0.0026;
+        cam.pitch = Math.max(-0.62, Math.min(0.62, cam.pitch - dy * 0.0020));
+      }
+    }
+    cam.lastPtrX = e.clientX; cam.lastPtrY = e.clientY;
+    // Gentle continuous edge turning if cursor sits in outer 10% left/right strips!
+    const normX = e.clientX / Math.max(1, window.innerWidth);
+    if (normX < 0.10) cam.edgeTurn = -(0.10 - normX) / 0.10;
+    else if (normX > 0.90) cam.edgeTurn = (normX - 0.90) / 0.10;
+    else cam.edgeTurn = 0;
+  }
+
+  const hit = raycastAtScreen(e.clientX, e.clientY);
+  updateHoverTooltip(hit, e.clientX, e.clientY);
+});
+
+canvas.addEventListener('mouseleave', () => { cam.lastPtrX = null; cam.lastPtrY = null; cam.edgeTurn = 0; });
+
+canvas.addEventListener('click', e => {
+  sound.init();
+  if (isAnyModalOrChatOpen()) return;
+  const hit = state.fpsLocked
+    ? raycastAtScreen(window.innerWidth * 0.5, window.innerHeight * 0.5)
+    : raycastAtScreen(e.clientX, e.clientY);
+
+  if (hit) {
+    if (hit.type === 'npc') openNpcChat(hit.obj);
+    else interactWithItem(hit.obj);
+    return;
+  }
+  // Clicking empty street/sky engages buttery 360° Pointer Lock FPS look!
+  if (!state.fpsLocked && canvas.requestPointerLock) {
+    canvas.requestPointerLock();
+    showToast('🎯 已锁定 360° 沉浸视角：自由移动鼠标环顾 · 左键/E交互 · Esc 解锁');
+  }
+});
+
+canvas.addEventListener('wheel', e => {
+  e.preventDefault();
+  cam.fov = Math.max(38*Math.PI/180, Math.min(72*Math.PI/180, cam.fov + e.deltaY*0.0005));
+}, { passive: false });
+
+const keys = {};
+window.addEventListener('keydown', e => {
+  if (['INPUT','SELECT','TEXTAREA'].includes(e.target.tagName)) {
+    if (e.key === 'Escape') { e.target.blur(); closeNpcChat(); }
+    return;
+  }
+  const k = e.key.toLowerCase(); keys[k] = true;
+  if (k === 'escape') {
+    document.getElementById('aiModal').classList.remove('open');
+    document.getElementById('ankiModal').classList.remove('open');
+    closeNpcChat();
+  } else if (k === 'e') {
+    const tgt = state.hoveredTarget || state.nearTarget;
+    if (tgt && !isAnyModalOrChatOpen()) {
+      e.preventDefault();
+      if (tgt.type === 'npc') openNpcChat(tgt.obj);
+      else interactWithItem(tgt.obj);
+    }
+  }
+});
+window.addEventListener('keyup', e => { keys[e.key.toLowerCase()] = false; });
+
+// Interactive Minimap
+const mmCanvas = document.getElementById('minimapCanvas'), mmCtx = mmCanvas.getContext('2d');
+mmCanvas.addEventListener('click', e => {
+  const r = mmCanvas.getBoundingClientRect();
+  const tx = Math.max(-21, Math.min(21, ((e.clientX-r.left)/r.width - 0.5)*46));
+  const tz = Math.max(-4.5, Math.min(4.5, ((e.clientY-r.top)/r.height - 0.5)*18));
+  sound.init();
+  glideTo([tx, 2.1, tz], [tx + Math.sin(cam.yaw)*5, 1.8, tz - Math.cos(cam.yaw)*5]);
+});
+function drawMinimap() {
+  const W = mmCanvas.width, H = mmCanvas.height;
+  mmCtx.clearRect(0, 0, W, H);
+  mmCtx.fillStyle = 'rgba(255, 158, 194, 0.08)'; mmCtx.fillRect(0, 0, W*0.44, H);
+  mmCtx.fillStyle = 'rgba(103, 232, 249, 0.08)'; mmCtx.fillRect(W*0.56, 0, W*0.44, H);
+  mmCtx.fillStyle = 'rgba(103, 232, 249, 0.24)'; mmCtx.fillRect(W*0.46, 0, W*0.08, H);
+  mmCtx.fillStyle = 'rgba(220, 120, 110, 0.55)'; mmCtx.fillRect(W*0.44, H*0.33, W*0.12, H*0.34);
+  const toM = (x,z) => [(x/46+0.5)*W, (z/18+0.5)*H];
+  mmCtx.fillStyle = 'rgba(255,255,255,0.28)';
+  for (const it of ITEMS) { const [mx,my] = toM(it.pos[0],it.pos[2]); mmCtx.fillRect(mx-1,my-1,2,2); }
+  for (const n of NPCS) {
+    const [mx,my] = toM(n.pos[0],n.pos[2]);
+    mmCtx.fillStyle = '#ff9ec2'; mmCtx.beginPath(); mmCtx.arc(mx,my,3.6,0,6.283); mmCtx.fill();
+  }
+  const [px,py] = toM(cam.pos[0],cam.pos[2]);
+  mmCtx.save(); mmCtx.translate(px,py); mmCtx.rotate(cam.yaw);
+  mmCtx.fillStyle = '#67e8f9'; mmCtx.beginPath(); mmCtx.moveTo(0,-5); mmCtx.lineTo(3.5,4); mmCtx.lineTo(-3.5,4); mmCtx.closePath(); mmCtx.fill();
+  mmCtx.restore();
+  const loc = cam.pos[0]<-11 ? (cam.pos[2]<0?'純喫茶 琥珀':'桜の小社') : cam.pos[0]<-3 ? (cam.pos[2]<0?'たこ焼き屋台':'古書・猫の路地') : cam.pos[0]<3 ? '灯火石橋' : cam.pos[0]<11.5 ? '灯火ラーメン' : (cam.pos[2]<0?'24H あかりマート':'雨夜駅 改札');
+  document.getElementById('mmLocName').textContent = loc;
+}
+
+// ============================================================================
+// 11. HUD, MODALS & JAPANESE VOICE INPUT WIRING
+// ============================================================================
+document.querySelectorAll('#spotSeg button').forEach(b => b.addEventListener('click', () => {
+  sound.init();
+  document.querySelectorAll('#spotSeg button').forEach(x => x.classList.remove('active')); b.classList.add('active');
+  closeNpcChat();
+  const sp = b.dataset.spot;
+  if (sp === 'bridge') glideTo([-0.6, 2.35, 3.0], [2.4, 1.85, -3.5]);
+  else if (sp === 'konbini') glideTo([10.5, 2.2, 1.2], [15.5, 1.75, -5.8]);
+  else if (sp === 'kissaten') glideTo([-10.2, 2.2, 1.2], [-15.0, 1.75, -5.8]);
+  else if (sp === 'shrine') glideTo([-7.2, 2.2, 1.2], [-12.2, 1.75, 6.2]);
+}));
+
+document.getElementById('btnMouseMode').addEventListener('click', () => {
+  cam.mouseFollow = !cam.mouseFollow;
+  cam.edgeTurn = 0; cam.lastPtrX = null; cam.lastPtrY = null;
+  const btn = document.getElementById('btnMouseMode');
+  btn.classList.toggle('active', cam.mouseFollow);
+  btn.textContent = cam.mouseFollow ? '👁️ 鼠标随动' : '⏸️ 视角暂停';
+  showToast(cam.mouseFollow ? '已开启鼠标随动视角（移动鼠标直接转视角）' : '已暂停鼠标随动（点击街面仍可锁定 360° 视角）');
+});
+document.getElementById('btnAudio').addEventListener('click', () => {
+  sound.init(); sound.setEnabled(!sound.enabled);
+  document.getElementById('btnAudio').textContent = sound.enabled ? '🌧️ 雨音开' : '🔇 静音';
+});
+document.getElementById('btnDropItem').addEventListener('click', () => { setHeldItem(null); showToast('已放回手中物品'); });
+document.getElementById('proxPrompt').addEventListener('click', () => {
+  if (!state.nearTarget) return;
+  if (state.nearTarget.type === 'npc') openNpcChat(state.nearTarget.obj);
+  else interactWithItem(state.nearTarget.obj);
+});
+
+document.getElementById('btnCloseChat').addEventListener('click', closeNpcChat);
+document.getElementById('btnSend').addEventListener('click', () => sendUserMessage());
+document.getElementById('chatInput').addEventListener('keydown', e => { if (e.key==='Enter' && !e.shiftKey) { e.preventDefault(); sendUserMessage(); } });
+document.getElementById('btnAutoSpeak').addEventListener('click', e => { state.autoSpeak = !state.autoSpeak; e.currentTarget.classList.toggle('active', state.autoSpeak); });
+document.getElementById('btnChatFuri').addEventListener('click', e => { state.showFurigana = !state.showFurigana; e.currentTarget.classList.toggle('active', state.showFurigana); document.getElementById('chatPanel').classList.toggle('hide-furi', !state.showFurigana); });
+document.getElementById('btnRefreshWords').addEventListener('click', () => { if (!state.activeNpc) return; state.activeMissionCards = pickMissionCards(state.activeNpc); renderAnkiChips(); showToast('🎲 已换一批日语 Anki 目标词'); });
+document.getElementById('btnShowHeld').addEventListener('click', () => {
+  if (!state.heldItem || !state.activeNpc) return;
+  sendUserMessage(`すみません、この${stripPlain(state.heldItem.name)}をお願いします！`);
+});
+document.getElementById('chatEngineTag').addEventListener('click', () => document.getElementById('btnAiModal').click());
+
+let rec = null, recording = false;
+document.getElementById('btnMic').addEventListener('click', () => {
+  const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+  if (!SR) { showToast('当前浏览器不支持语音识别，建议使用 Chrome / Safari'); return; }
+  if (recording && rec) { rec.stop(); return; }
+  rec = new SR(); rec.lang = 'ja-JP'; rec.interimResults = true;
+  const b = document.getElementById('btnMic');
+  rec.onstart = () => { recording = true; b.classList.add('recording'); };
+  rec.onresult = ev => { let s=''; for(let i=0;i<ev.results.length;i++) s+=ev.results[i][0].transcript; document.getElementById('chatInput').value = s; };
+  rec.onerror = rec.onend = () => { recording = false; b.classList.remove('recording'); };
+  rec.start();
+});
+
+// DeepSeek Modal
+const aiModal = document.getElementById('aiModal'), aiMsg = document.getElementById('aiModalMsg');
+document.getElementById('btnAiModal').addEventListener('click', () => {
+  if (document.pointerLockElement) document.exitPointerLock();
+  document.getElementById('aiKeyInput').value = ai.apiKey;
+  document.getElementById('aiUrlInput').value = ai.apiUrl;
+  document.getElementById('aiModelInput').value = ai.model;
+  document.getElementById('chkAutoSyncAnki').checked = ai.autoSyncAnki;
+  if (ai.apiKey) { aiMsg.className='status-msg ok'; aiMsg.textContent=`✅ 已配置浏览器 API Key，当前运行 ${ai.model}。`; }
+  else if (ai.hasEnvKey) { aiMsg.className='status-msg ok'; aiMsg.textContent=`✅ 已自动检测到本地环境变量 DEEPSEEK_API_KEY，当前正通过本地代理实时运行 ${ai.model}！`; }
+  else { aiMsg.className='status-msg'; aiMsg.innerHTML='当前使用<strong>内置离线体验引擎</strong>。填入 DeepSeek API Key 即可解锁 6 位东京 NPC 的完全自由日语对话！'; }
+  aiModal.classList.add('open');
+});
+document.getElementById('btnCloseAiModal').addEventListener('click', () => aiModal.classList.remove('open'));
+aiModal.addEventListener('click', e => { if (e.target === aiModal) aiModal.classList.remove('open'); });
+document.querySelectorAll('[data-preset]').forEach(b => b.addEventListener('click', () => {
+  const p = b.dataset.preset;
+  if (p==='deepseek') { document.getElementById('aiUrlInput').value='https://api.deepseek.com/chat/completions'; document.getElementById('aiModelInput').value='deepseek-chat'; }
+  else if (p==='deepseek-r1') { document.getElementById('aiUrlInput').value='https://api.deepseek.com/chat/completions'; document.getElementById('aiModelInput').value='deepseek-reasoner'; }
+  else if (p==='ollama') { document.getElementById('aiUrlInput').value='http://127.0.0.1:11434/v1/chat/completions'; document.getElementById('aiModelInput').value='qwen2.5:7b'; }
+}));
+document.getElementById('btnSaveAi').addEventListener('click', () => {
+  ai.save(document.getElementById('aiKeyInput').value, document.getElementById('aiUrlInput').value, document.getElementById('aiModelInput').value, document.getElementById('chkAutoSyncAnki').checked);
+  aiModal.classList.remove('open'); showToast(ai.isLive() ? `⚡ 已启用 ${ai.model} 自由日语对话！` : '已保存配置');
+});
+document.getElementById('btnClearAiKey').addEventListener('click', () => {
+  document.getElementById('aiKeyInput').value = ''; ai.save('', document.getElementById('aiUrlInput').value, document.getElementById('aiModelInput').value, true);
+  aiMsg.className='status-msg'; aiMsg.textContent = ai.hasEnvKey ? '已清除浏览器 Key（仍可通过环境变量代理运行）' : '已切回离线引擎';
+});
+document.getElementById('btnTestAi').addEventListener('click', async () => {
+  ai.save(document.getElementById('aiKeyInput').value, document.getElementById('aiUrlInput').value, document.getElementById('aiModelInput').value, document.getElementById('chkAutoSyncAnki').checked);
+  aiMsg.className='status-msg'; aiMsg.textContent='正在测试 DeepSeek 连接...';
+  try { const r = await ai.callLLM([{role:'system',content:'Return JSON {"reply":"ok"}'},{role:'user',content:'ping'}]); aiMsg.className='status-msg ok'; aiMsg.textContent=`✅ 连接成功！${ai.model} 响应正常。`; }
+  catch (err) { aiMsg.className='status-msg err'; aiMsg.textContent=`❌ 失败：${err.message}`; }
+});
+
+// AnkiConnect Modal
+const ankiModal = document.getElementById('ankiModal'), ankiMsg = document.getElementById('ankiModalMsg');
+document.getElementById('ankiUrlInput').value = anki.url;
+document.getElementById('btnAnkiModal').addEventListener('click', () => { if (document.pointerLockElement) document.exitPointerLock(); ankiModal.classList.add('open'); });
+document.getElementById('btnCloseAnkiModal').addEventListener('click', () => ankiModal.classList.remove('open'));
+ankiModal.addEventListener('click', e => { if (e.target === ankiModal) ankiModal.classList.remove('open'); });
+document.getElementById('btnTestAnki').addEventListener('click', async () => {
+  ankiMsg.className='status-msg'; ankiMsg.textContent='正在连接 AnkiConnect...';
+  try {
+    const decks = await anki.listDecks(document.getElementById('ankiUrlInput').value);
+    document.getElementById('ankiDeckSelect').innerHTML = decks.map(d => `<option value="${esc(d)}">${esc(d)}</option>`).join('');
+    document.getElementById('deckSelectArea').style.display = 'flex';
+    ankiMsg.className='status-msg ok'; ankiMsg.textContent=`✅ 连接成功！发现 ${decks.length} 个牌组，选一个日语牌组载入吧。`;
+  } catch (err) { ankiMsg.className='status-msg err'; ankiMsg.textContent=`❌ 连接失败：${err.message}`; }
+});
+document.getElementById('btnLoadDeck').addEventListener('click', async () => {
+  const deck = document.getElementById('ankiDeckSelect').value, sc = document.getElementById('ankiQueryScope').value;
+  try {
+    const loaded = await anki.loadDeck(deck, sc);
+    if (!loaded.length) { ankiMsg.className='status-msg err'; ankiMsg.textContent='该范围暂无卡片，试试「牌组前 60 张」。'; return; }
+    state.cards = loaded; state.deckMode='anki'; state.deckLabel=`Anki · ${deck.split('::').pop()}`;
+    state.masteredToday=0; state.dailyGoal=Math.min(20, loaded.length); updateTopProgress();
+    if (state.activeNpc) { state.activeMissionCards=pickMissionCards(state.activeNpc); renderAnkiChips(); }
+    ankiModal.classList.remove('open'); showToast(`🎉 已载入 ${loaded.length} 张日语 Anki 卡片！`);
+  } catch (err) { ankiMsg.className='status-msg err'; ankiMsg.textContent=`拉取失败：${err.message}`; }
+});
+document.getElementById('btnUseDemo').addEventListener('click', () => { loadDemoDeck(); ankiModal.classList.remove('open'); showToast('已切回内置日语生活词库'); });
+document.getElementById('btnCopyCors').addEventListener('click', () => navigator.clipboard?.writeText(document.getElementById('corsSnippet').textContent).then(()=>showToast('已复制 CORS 配置')));
+document.getElementById('btnResetDemo').addEventListener('click', () => { localStorage.removeItem('loci_v3_jp_progress'); loadDemoDeck(); ankiModal.classList.remove('open'); showToast('已重置进度'); });
+document.getElementById('btnImportFile').addEventListener('click', () => document.getElementById('fileImport').click());
+document.getElementById('fileImport').addEventListener('change', async e => {
+  const f = e.target.files?.[0]; if (!f) return;
+  try {
+    const txt = await f.text();
+    let arr = f.name.endsWith('.json')
+      ? JSON.parse(txt).map((x,i) => ({ id:`imp-${i}`, front:x.front||x.word||'', meaning:x.meaning||x.back||'', sub:x.sub||'', due:true }))
+      : txt.split(/\r?\n/).filter(l=>l.trim()).map((l,i) => { const p=l.split(l.includes('\t')?'\t':',').map(s=>s.trim()); return { id:`imp-${i}`, front:p[0]||'', meaning:p[1]||'', sub:'', due:true }; });
+    arr = arr.filter(x => x.front); if (!arr.length) throw new Error('未解析出词条');
+    state.cards = arr; state.deckMode='custom'; state.deckLabel=`导入 · ${f.name.slice(0,10)}`; state.dailyGoal=Math.min(20,arr.length);
+    updateTopProgress(); ankiModal.classList.remove('open'); showToast(`📂 导入 ${arr.length} 张日语词卡！`);
+  } catch (err) { ankiMsg.className='status-msg err'; ankiMsg.textContent=`导入失败：${err.message}`; }
+  e.target.value = '';
+});
+
+// ============================================================================
+// 12. MAIN 60FPS WEBGL2 RENDER LOOP
+// ============================================================================
+const uS = { r:gl.getUniformLocation(skyProg,'uCamRight'), u:gl.getUniformLocation(skyProg,'uCamUp'), f:gl.getUniformLocation(skyProg,'uCamFwd'), a:gl.getUniformLocation(skyProg,'uAspect'), t:gl.getUniformLocation(skyProg,'uTanHalfFov'), tm:gl.getUniformLocation(skyProg,'uTime'), aw:gl.getUniformLocation(skyProg,'uAwakening') };
+const uW = { vp:gl.getUniformLocation(worldProg,'uViewProj'), m:gl.getUniformLocation(worldProg,'uModel'), ti:gl.getUniformLocation(worldProg,'uTint'), cp:gl.getUniformLocation(worldProg,'uCamPos'), tm:gl.getUniformLocation(worldProg,'uTime'), aw:gl.getUniformLocation(worldProg,'uAwakening'), lp:gl.getUniformLocation(worldProg,'uLightPos'), lc:gl.getUniformLocation(worldProg,'uLightCol'), pp:gl.getUniformLocation(worldProg,'uPulsePos'), pa:gl.getUniformLocation(worldProg,'uPulseAmt'), at:gl.getUniformLocation(worldProg,'uAtlas') };
+const uR = { vp:gl.getUniformLocation(rainProg,'uViewProj') };
+const uP = { vp:gl.getUniformLocation(partProg,'uViewProj'), dpr:gl.getUniformLocation(partProg,'uDpr') };
+const idMat = mat4Id(), skyVAO = gl.createVertexArray();
+
+function updateMotion(dt) {
+  if (cam.glideT < 1 && cam.targetPos) {
+    cam.glideT = Math.min(1, cam.glideT + dt * 1.2);
+    const e = 1 - Math.pow(1 - cam.glideT, 3);
+    for (let i=0;i<3;i++) cam.pos[i] = cam.startPos[i] + (cam.targetPos[i]-cam.startPos[i])*e;
+    cam.yaw = cam.startYaw + (cam.targetYaw - cam.startYaw)*e;
+    cam.pitch = cam.startPitch + (cam.targetPitch - cam.startPitch)*e;
+  } else if (!state.fpsLocked && cam.mouseFollow && Math.abs(cam.edgeTurn) > 0.01 && !isAnyModalOrChatOpen()) {
+    cam.yaw += cam.edgeTurn * 1.45 * dt;
+  }
+
+  const spd = 6.2 * dt, fx = Math.sin(cam.yaw), fz = -Math.cos(cam.yaw), rx = Math.cos(cam.yaw), rz = Math.sin(cam.yaw);
+  let mx = 0, mz = 0;
+  if (keys['w']||keys['arrowup']) { mx+=fx; mz+=fz; }
+  if (keys['s']||keys['arrowdown']) { mx-=fx; mz-=fz; }
+  if (keys['d']||keys['arrowright']) { mx+=rx; mz+=rz; }
+  if (keys['a']||keys['arrowleft']) { mx-=rx; mz-=rz; }
+  const ml = Math.hypot(mx, mz);
+  if (ml > 0.01) {
+    cam.glideT = 1;
+    let nx = Math.max(-22.5, Math.min(22.5, cam.pos[0] + (mx/ml)*spd));
+    let nz = Math.max(-5.2, Math.min(5.2, cam.pos[2] + (mz/ml)*spd));
+    if (Math.abs(nx) < 2.65 && Math.abs(nz) > 2.7) {
+      if (Math.abs(cam.pos[0]) >= 2.65) nx = cam.pos[0]; else nz = Math.sign(nz)*2.7;
+    }
+    cam.pos[0] = nx; cam.pos[2] = nz;
+    const lift = Math.abs(nx) < 2.8 ? (1 - (nx*nx)/7.84)*0.38 : 0;
+    cam.walkBob += dt * 9.5; cam.stepAcc += dt;
+    if (cam.stepAcc > 0.42) { cam.stepAcc = 0; sound.playStep(); }
+    cam.pos[1] = 2.02 + lift + Math.sin(cam.walkBob)*0.04;
+  } else if (cam.glideT >= 1) {
+    const lift = Math.abs(cam.pos[0]) < 2.8 ? (1 - (cam.pos[0]*cam.pos[0])/7.84)*0.38 : 0;
+    cam.pos[1] += (2.05 + lift - cam.pos[1]) * Math.min(1, dt*4);
+  }
+
+  let nearest = null, bestD = 3.8;
+  for (const n of NPCS) { const d = Math.hypot(n.pos[0]-cam.pos[0], n.pos[2]-cam.pos[2]); if (d < bestD+0.6) { bestD = d-0.5; nearest = { type:'npc', obj:n }; } }
+  for (const it of ITEMS) { const d = Math.hypot(it.pos[0]-cam.pos[0], it.pos[2]-cam.pos[2]); if (d < bestD) { bestD = d; nearest = { type:'item', obj:it }; } }
+  state.nearTarget = nearest;
+  const pp = document.getElementById('proxPrompt');
+  if (nearest && !isAnyModalOrChatOpen()) {
+    document.getElementById('proxText').textContent = nearest.type==='npc'
+      ? `${nearest.obj.icon} 和 ${nearest.obj.name.split('（')[0]} 日语对话`
+      : `${nearest.obj.icon} ${nearest.obj.actionText || '拿起'} ${stripPlain(nearest.obj.name)} (${nearest.obj.cn})`;
+    pp.classList.add('show');
+  } else pp.classList.remove('show');
+}
+
+function updateRainStreaks(dt) {
+  const alpha = Math.max(0, (1 - state.awakening*1.05) * 0.34);
+  if (alpha < 0.02) return 0;
+  let k = 0;
+  for (const r of rainDrops) {
+    r.x -= 0.7 * dt; r.y -= r.sp * dt; r.z += 0.2 * dt;
+    if (r.y < 0.05) { r.y = 11+Math.random()*4; r.x = cam.pos[0]+(Math.random()-0.5)*34; r.z = (Math.random()-0.5)*18; }
+    // Elongated slanted anime raindrop streak!
+    rainBuf[k++]=r.x; rainBuf[k++]=r.y; rainBuf[k++]=r.z; rainBuf[k++]=alpha;
+    rainBuf[k++]=r.x+0.05; rainBuf[k++]=r.y+0.42; rainBuf[k++]=r.z-0.015; rainBuf[k++]=0.02;
+  }
+  return RAIN_COUNT * 2;
+}
+
+function updateParticles(dt, t) {
+  let idx = 0;
+  for (const p of particles) {
+    if (p.k === 'sakura') {
+      p.x += (p.vx+Math.sin(t*1.4+p.ph)*0.35)*dt; p.y += p.vy*dt; p.z += (p.vz+Math.cos(t*1.1+p.ph)*0.25)*dt;
+      if (p.y < 0.1) { p.y = 4.6+Math.random()*2.5; p.x = -20+Math.random()*15; p.z = 1.5+Math.random()*7.5; }
+      pBuf[idx++]=p.x; pBuf[idx++]=p.y; pBuf[idx++]=p.z; pBuf[idx++]=p.c[0]; pBuf[idx++]=p.c[1]; pBuf[idx++]=p.c[2]; pBuf[idx++]=p.sz; pBuf[idx++]=0.76+state.awakening*0.2;
+    } else if (p.k === 'mote') {
+      const a = (0.24+0.52*state.awakening)*(0.5+0.5*Math.sin(t*2.1+p.ph));
+      pBuf[idx++]=p.x+Math.cos(t*0.5+p.ph)*0.28; pBuf[idx++]=p.y+Math.sin(t*0.9+p.ph)*0.32; pBuf[idx++]=p.z;
+      pBuf[idx++]=p.c[0]; pBuf[idx++]=p.c[1]; pBuf[idx++]=p.c[2]; pBuf[idx++]=p.sz; pBuf[idx++]=a;
+    } else if (p.k === 'steam') {
+      p.lf = (p.lf + dt*0.42) % 1;
+      pBuf[idx++]=p.o[0]+Math.sin(t*2+p.lf*6)*0.12; pBuf[idx++]=p.o[1]+p.lf*1.1; pBuf[idx++]=p.o[2]+Math.cos(t*1.8+p.lf*5)*0.1;
+      pBuf[idx++]=p.c[0]; pBuf[idx++]=p.c[1]; pBuf[idx++]=p.c[2]; pBuf[idx++]=p.sz*(0.6+p.lf*0.9); pBuf[idx++]=Math.sin(p.lf*3.1415)*0.24;
+    }
+  }
+  const hBoost = 0.22 + 0.08*state.awakening;
+  for (let i=0;i<BLOOM_HALOS.length;i++) {
+    const h = BLOOM_HALOS[i], ps = 0.92 + 0.08*Math.sin(t*3.1+i*1.3);
+    pBuf[idx++]=h[0]; pBuf[idx++]=h[1]; pBuf[idx++]=h[2]; pBuf[idx++]=h[3]; pBuf[idx++]=h[4]; pBuf[idx++]=h[5]; pBuf[idx++]=h[6]*ps; pBuf[idx++]=hBoost*ps;
+  }
+  for (let i=bursts.length-1;i>=0;i--) {
+    const b = bursts[i]; b.x+=b.vx*dt; b.y+=b.vy*dt; b.z+=b.vz*dt; b.vy-=3.8*dt; b.lf-=dt*0.95;
+    if (b.lf<=0) { bursts.splice(i,1); continue; }
+    if (idx+8<=pBuf.length) { pBuf[idx++]=b.x; pBuf[idx++]=b.y; pBuf[idx++]=b.z; pBuf[idx++]=b.c[0]; pBuf[idx++]=b.c[1]; pBuf[idx++]=b.c[2]; pBuf[idx++]=5.5*b.lf; pBuf[idx++]=b.lf; }
+  }
+  return idx / 8;
+}
+
+function updateNpcPins(w, h) {
+  const m = cam.viewProj;
+  for (const n of NPCS) {
+    const el = npcPins[n.id];
+    if (state.activeNpc?.id === n.id) { el.style.opacity='0'; el.style.pointerEvents='none'; continue; }
+    const wx=n.pos[0], wy=n.pos[1]+2.25, wz=n.pos[2];
+    const cx=m[0]*wx+m[4]*wy+m[8]*wz+m[12], cy=m[1]*wx+m[5]*wy+m[9]*wz+m[13], cw=m[3]*wx+m[7]*wy+m[11]*wz+m[15];
+    const dist = Math.hypot(wx-cam.pos[0], wz-cam.pos[2]);
+    if (cw<=0.3 || dist>25) { el.style.opacity='0'; el.style.pointerEvents='none'; continue; }
+    const sx = (cx/cw*0.5+0.5)*w, sy = Math.max(82, (0.5-cy/cw*0.5)*h);
+    if (sx < -40 || sx > (state.activeNpc ? w - 492 : w + 40) || sy > h - 30) { el.style.opacity='0'; el.style.pointerEvents='none'; continue; }
+    el.style.left = `${sx.toFixed(1)}px`; el.style.top = `${sy.toFixed(1)}px`;
+    el.style.opacity = Math.min(1, Math.max(0.32, 1.25 - dist/24)).toFixed(2);
+    el.style.pointerEvents = 'auto';
+  }
+}
+
+let lastT = performance.now();
+function loop(now) {
+  const dt = Math.min(0.05, (now-lastT)*0.001); lastT = now; const t = now*0.001;
+  const dpr = Math.min(window.devicePixelRatio||1, 2);
+  const cw = Math.floor(window.innerWidth*dpr), ch = Math.floor(window.innerHeight*dpr);
+  if (canvas.width!==cw || canvas.height!==ch) { canvas.width=cw; canvas.height=ch; gl.viewport(0,0,cw,ch); }
+
+  updateMotion(dt);
+  state.awakening += (state.targetAwakening - state.awakening) * Math.min(1, dt*1.4);
+  state.pulseAmt = Math.max(0, state.pulseAmt - dt*1.15);
+
+  const ldir = [Math.sin(cam.yaw)*Math.cos(cam.pitch), Math.sin(cam.pitch), -Math.cos(cam.yaw)*Math.cos(cam.pitch)];
+  const lk = mat4Look(cam.pos, vAdd(cam.pos, ldir), [0,1,0]);
+  cam.right = lk.right; cam.up = lk.up; cam.fwd = lk.fwd;
+  const asp = window.innerWidth / Math.max(1, window.innerHeight);
+  cam.viewProj = mat4Mul(mat4Persp(cam.fov, asp, 0.15, 160), lk.mat);
+
+  gl.clearColor(0.02, 0.03, 0.08, 1); gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
+
+  // 1. Twilight Sky Dome
+  gl.disable(gl.DEPTH_TEST); gl.useProgram(skyProg);
+  gl.uniform3fv(uS.r, cam.right); gl.uniform3fv(uS.u, cam.up); gl.uniform3fv(uS.f, cam.fwd);
+  gl.uniform1f(uS.a, asp); gl.uniform1f(uS.t, Math.tan(cam.fov*0.5)); gl.uniform1f(uS.tm, t); gl.uniform1f(uS.aw, state.awakening);
+  gl.bindVertexArray(skyVAO); gl.drawArrays(gl.TRIANGLES, 0, 3);
+
+  // 2. Textured Japanese Alley & Multi-Part Characters
+  gl.enable(gl.DEPTH_TEST); gl.enable(gl.CULL_FACE); gl.useProgram(worldProg);
+  gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, atlasTex); gl.uniform1i(uW.at, 0);
+  gl.uniformMatrix4fv(uW.vp, false, cam.viewProj); gl.uniform3fv(uW.cp, cam.pos);
+  gl.uniform1f(uW.tm, t); gl.uniform1f(uW.aw, state.awakening);
+  gl.uniform3fv(uW.lp, LIGHT_POS); gl.uniform3fv(uW.lc, LIGHT_COL);
+  gl.uniform3fv(uW.pp, state.pulsePos); gl.uniform1f(uW.pa, state.pulseAmt);
+
+  gl.uniformMatrix4fv(uW.m, false, idMat); gl.uniform3f(uW.ti, 1,1,1);
+  gl.bindVertexArray(mStatic.vao); gl.drawArrays(gl.TRIANGLES, 0, mStatic.count);
+
+  gl.bindVertexArray(mLantern.vao);
+  for (const l of geo.animLanterns) {
+    const sw = Math.sin(t*1.45+l.phase)*0.09;
+    gl.uniformMatrix4fv(uW.m, false, mat4TRS(l.x,l.y,l.z, sw*0.5,0,sw, 1,1,1));
+    gl.uniform3fv(uW.ti, l.col); gl.drawArrays(gl.TRIANGLES, 0, mLantern.count);
+  }
+
+  for (let i=0;i<NPCS.length;i++) {
+    const n = NPCS[i], br = 1 + Math.sin(t*2.1+i)*0.018;
+    const dist = Math.hypot(cam.pos[0]-n.pos[0], cam.pos[2]-n.pos[2]);
+    const yaw = dist < 8.5 ? Math.atan2(cam.pos[0]-n.pos[0], cam.pos[2]-n.pos[2]) : n.faceYaw + Math.sin(t*0.5+i)*0.14;
+    const mm = mat4TRS(n.pos[0], n.pos[1], n.pos[2], 0, yaw, 0, 1, br, 1);
+    gl.uniformMatrix4fv(uW.m, false, mm);
+    gl.uniform3fv(uW.ti, n.coat); gl.bindVertexArray(mBody.vao); gl.drawArrays(gl.TRIANGLES, 0, mBody.count);
+    gl.uniform3fv(uW.ti, n.apron); gl.bindVertexArray(mApron.vao); gl.drawArrays(gl.TRIANGLES, 0, mApron.count);
+    gl.uniform3f(uW.ti, 1,1,1); gl.bindVertexArray(mHead.vao); gl.drawArrays(gl.TRIANGLES, 0, mHead.count);
+    gl.uniform3fv(uW.ti, n.hair); gl.bindVertexArray(mHair.vao); gl.drawArrays(gl.TRIANGLES, 0, mHair.count);
+    if (n.headband || n.cap) { gl.uniform3f(uW.ti, n.cap?0.16:1, n.cap?0.24:1, n.cap?0.42:1); gl.bindVertexArray(mBand.vao); gl.drawArrays(gl.TRIANGLES, 0, mBand.count); }
+    if (n.umbrella) { gl.uniform3fv(uW.ti, n.umbrella); gl.bindVertexArray(mUmb.vao); gl.drawArrays(gl.TRIANGLES, 0, mUmb.count); }
+  }
+
+  const hi = state.hoveredTarget?.type==='item' ? state.hoveredTarget.obj : (state.nearTarget?.type==='item' ? state.nearTarget.obj : null);
+  if (hi) {
+    const sc = 0.85 + 0.12*Math.sin(t*5.0);
+    gl.uniformMatrix4fv(uW.m, false, mat4TRS(hi.pos[0], hi.pos[1]-0.28, hi.pos[2], 0, t*1.5, 0, sc, 1, sc));
+    gl.uniform3f(uW.ti, 0.45, 0.95, 1.0); gl.bindVertexArray(mRing.vao); gl.drawArrays(gl.TRIANGLES, 0, mRing.count);
+  }
+
+  // 3. Slanted Anime Rain Streaks (gl.LINES)
+  gl.disable(gl.CULL_FACE); gl.depthMask(false); gl.enable(gl.BLEND);
+  const rVerts = updateRainStreaks(dt);
+  if (rVerts > 0) {
+    gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA);
+    gl.useProgram(rainProg); gl.uniformMatrix4fv(uR.vp, false, cam.viewProj);
+    gl.bindVertexArray(rVAO); gl.bindBuffer(gl.ARRAY_BUFFER, rVBO);
+    gl.bufferSubData(gl.ARRAY_BUFFER, 0, rainBuf.subarray(0, rVerts*4));
+    gl.drawArrays(gl.LINES, 0, rVerts);
+  }
+
+  // 4. Sakura Petals, Steam, Fireflies, Lantern Bloom Halos & Celebrations
+  const pCnt = updateParticles(dt, t);
+  gl.blendFunc(gl.SRC_ALPHA, gl.ONE);
+  gl.useProgram(partProg); gl.uniformMatrix4fv(uP.vp, false, cam.viewProj); gl.uniform1f(uP.dpr, dpr);
+  gl.bindVertexArray(pVAO); gl.bindBuffer(gl.ARRAY_BUFFER, pVBO);
+  gl.bufferSubData(gl.ARRAY_BUFFER, 0, pBuf.subarray(0, pCnt*8));
+  gl.drawArrays(gl.POINTS, 0, pCnt);
+  gl.disable(gl.BLEND); gl.depthMask(true);
+
+  updateNpcPins(window.innerWidth, window.innerHeight);
+  drawMinimap();
+  requestAnimationFrame(loop);
+}
+
+// Init!
+loadDemoDeck();
+ai.probeProxy();
+cam.pos = [-2.6, 2.7, 3.8]; cam.yaw = 0.55; cam.pitch = -0.14;
+glideTo([1.2, 2.25, 2.8], [10.8, 1.8, -5.0]);
+requestAnimationFrame(loop);
+
+})();
+</script>
+</body>
+</html>

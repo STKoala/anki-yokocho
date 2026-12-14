@@ -1,38 +1,80 @@
+<div align="center">
+
 # 東京・灯火横丁 (Anki Yokocho)
 
-> **一个零外部框架、总核心仅 ~65 KB (gzip) 的纯 WebGL2 HD-2D 东京雨夜日语生活沙盒 × 全员像素角色 × DeepSeek 流式 AI NPC × AnkiConnect 实时联动。**
->
-> *A zero-framework WebGL2 HD-2D rainy Tokyo backstreet for immersive Japanese learning — featuring 7 custom pixel-art DeepSeek AI NPCs, 30 interactive everyday items, ambient Tokyo rain + optional local BGM player, inline phrasing coaching, and real-time AnkiConnect SRS sync.*
+**仅 ~65 KB (gzip) · 零外部框架 · 纯 WebGL2 HD-2D 东京雨夜日语生活沙盒 × 全员像素 AI NPC × AnkiConnect 实时联动**
 
-![東京・灯火横丁 Preview](docs/preview.png)
-![二次元看板娘 花音](docs/preview-kanon.png)
+*A zero-dependency WebGL2 HD-2D rainy Tokyo backstreet (~65 KB gzipped) for immersive Japanese learning — featuring 7 custom pixel-art DeepSeek AI NPCs, 30 interactive everyday items, inline phrasing coaching, and real-time AnkiConnect SRS sync.*
 
-## ✨ 核心特性 (Highlights)
+![Core Size](https://img.shields.io/badge/core-~65KB%20gzip-ff9ec2)
+![Zero Dependencies](https://img.shields.io/badge/deps-zero%20frameworks-67e8f9)
+![WebGL2 HD-2D](https://img.shields.io/badge/renderer-WebGL2%20HD--2D-a78bfa)
+![DeepSeek SSE](https://img.shields.io/badge/AI-DeepSeek%20SSE%20%2F%20Ollama-5ee2a0)
+![License](https://img.shields.io/badge/license-MIT-f7b267)
 
-- **极致轻量的纯程序化 HD-2D 3D 世界（零 3D 模型 / 零外部音频 / 零第三方 JS 库）**
-  - 全部前端逻辑与着色器集成在单个 [index.html](index.html)（gzip 仅 **~57.5 KB**）+ 1 张 **`7.67 KB` 全员 7 位 NPC × 4 帧手绘像素精灵图集** [assets/npcs-pixel.png](assets/npcs-pixel.png)，未引入 Three.js 或任何外部框架。
-  - 运行时通过 HTML5 Canvas 动态绘制 `1024×1024` 高清日文招牌图集：竖排发光招牌（`灯火ラーメン`、`純喫茶 琥珀`、`たこ焼き`）、蓝染 `麺` 暖帘、`24H あかりマート` 便利店门头、`あったか〜い / つめた〜い` 自贩机、LED 车站 `発車標`、`雨夜駅` 站牌、木牌菜单 `品書き` 与湿润斑马线。
-  - 纯 GLSL ES 3.00 渲染雨滴涟漪倒影、多光源街灯、电线杆与弧形悬垂电线、斜落动画雨丝、摇曳赤提灯与飘落樱瓣；内置柔和东京雨声与交互音效，支持右上角 **`🎵 本地BGM`** 一键导入你自己的 MP3/WAV/FLAC 歌单播放（NPC 朗读日语时自动降低音乐音量）。
-- **把背卡片变成真实的东京生活体验（30 种可交互物品 + 全员 7 位 HD-2D 像素 AI NPC）**
-  - 全部 7 位角色均以《八方旅人》风格 `NEAREST` 锐利像素立绘立于 3D 雨夜街区，自带独立错峰呼吸、眨眼与脚底接触阴影，对话面板顶部同步展示各自的动态像素立绘（命中 Anki 目标词或送出喜欢的物品会触发 `^ ^` 开心笑眼与星光/爱心特效！）：
-  - **🌸 花音（かのん · 桜坂高校看板娘 · 动漫口语）**：樱粉双马尾水手服少女，最爱蜜瓜汽水、昭和硬布丁与章鱼烧。
-  - **🏪 美咲**（24H 便利店店员 · 敬语）：从开放冷柜拿起三文鱼饭团或炸鸡便当 → 放进微波炉加热 → 拿去收银台结账；门口自贩机投币可得热玉米浓汤。
-  - **🍜 源さん**（灯火拉面屋大将 · 温暖口语）：点盐味拉面、选面条硬度（`硬め`）、加面（`替え玉`）、点煎饺。
-  - **☕ 蓮**（昭和純喫茶 琥珀 · 丁寧語）：虹吸咖啡、昭和硬布丁、蜜瓜汽水、可开关黑胶唱片机与东京晚报。
-  - **🐙 ハル**（章鱼烧屋台 · 元气口语）：现烤章鱼烧、波子汽水、昭和红圆邮筒与街角自行车。
-  - **🚉 健太**（雨夜駅站务员 · 礼貌案内）：电车售票机买票、刷 Suica 闸机、问换乘与末班车（`終電`）。
-  - **⛩️ ユキ**（樱花小社・古书路地 · 温柔丁寧語）：摇神社祈愿铃、看绘马、撸巷口黑猫 Kuro、聊旧文库本与寄樱花明信片。
-- **边聊边纠偏 + Anki 自动复习闭环**
-  - NPC 会实时感知你手里拿着的物品并入戏接话，回复自带可显隐 `<ruby>` 日语假名注音与语音朗读（支持 `🎤` 日语语音输入）。
-  - 每条 NPC 回复下方固定附带一行轻量微条：**`✨ 更自然的说法`**（润色你上一句的日语口吻与助词）+ **`🎯 命中 Anki 词`**（只要你在对话中自然用出目标词，自动触发 3D 庆祝特效并向桌面版 AnkiConnect 同步 `Good` 评分）。
-- **纯正 FPS 鼠标锁定视角（Pointer Lock）**
-  - 点击 3D 画面即隐藏指针进入 360° 第一人称自由视角，鼠标直接平滑转动视角（无边界、无需拖拽）；中心准星瞄准任意物品左键或按 `E` 拿起/互动（全程不退出 FPS），瞄准 NPC 左键/`E` 自动呼出鼠标开聊，按 `Esc` 随时释放鼠标操作界面。
+</div>
+
+---
+
+![全员 7 位 HD-2D 像素角色](docs/cast-pixel.png)
+
+![花音对话与边聊边纠偏](docs/preview-kanon.png)
+
+![24H 便利店与美咲像素立绘](docs/preview-konbini.png)
+
+---
+
+## ✨ 为什么做这个？
+
+传统背单词软件大多是「孤立卡片 + 机械翻面」。**東京・灯火横丁** 尝试把你的 Anki 日语词库直接放进一条下着细雨的东京深夜商店街：
+
+- 走进 **24H 便利店**，从冷柜拿一盒炸鸡便当放进微波炉加热，再拿去收银台用日语敬语找美咲结账；
+- 走进 **灯火拉面屋** 找源さん点一碗硬面（`硬め`）盐味拉面，或在 **纯喫茶 琥珀** 找蓮点虹吸咖啡与昭和硬布丁；
+- 路过 **朱红石桥** 时顺手把蜜瓜汽水递给看板娘 **花音**，或去 **樱花小社** 摇铃、撸黑猫、找 **ユキ** 聊旧文库本；
+- 只要你在自由日语对话中**自然用出 Anki 目标词**，就会当场触发 NPC 的 `^ ^` 开心立绘与星光庆祝，并自动向桌面版 AnkiConnect 回写 `Good` 评分，同时在气泡下方附带轻量「更自然的说法」微调提示。
+
+---
+
+## 🌟 核心特性 (Highlights)
+
+### 1. 极致轻量的 HD-2D 纯程序化世界（核心仅 ~65 KB gzip）
+| 文件 | 体积 | 说明 |
+| :--- | :---: | :--- |
+| [index.html](index.html) | **~57.5 KB** (gzip) | 全部 WebGL2 3D 场景、GLSL 着色器、Canvas 招牌图集、交互逻辑、FPS 视角、AI/Anki 客户端与 UI（零 Three.js / 零 npm 依赖） |
+| [assets/npcs-pixel.png](assets/npcs-pixel.png) | **7.67 KB** | 全部 **7 位 NPC × 4 帧动画**（共 28 张 `48×72` 像素立绘），`NEAREST` 锐利像素渲染 + 街灯受光 + 脚底阴影 |
+| [server.py](server.py) | **~4.5 KB** | 纯 Python 3 标准库本地服务器 + `/api/chat` 无跨域 SSE 流式代理（无需 `pip install`） |
+
+- **程序化日文招牌图集**：启动时由 Canvas 动态绘制 `1024×1024` 纹理，涵盖竖排发光招牌（`灯火ラーメン`、`純喫茶 琥珀`、`たこ焼き`）、蓝染 `麺` 暖帘、`24H あかりマート` 门头、`あったか〜い / つめた〜い` 自贩机、LED 车站 `発車標`、`雨夜駅` 站牌、木牌菜单 `品書き` 与湿润斑马线。
+- **雨夜氛围与自选本地 BGM**：纯 GLSL 渲染雨滴涟漪倒影、10 盏动态街灯、电线杆与悬垂电线、斜落动画雨丝、摇曳赤提灯与飘落樱瓣；内置轻柔东京雨声与物品音效，支持右上角 **`🎵 本地BGM`** 一键导入你自己的 MP3 / WAV / FLAC 歌单（NPC 朗读日语时自动柔和降音）。
+
+### 2. 全员 7 位 HD-2D 像素 AI NPC × 30 种可交互物品
+7 位角色均拥有独立错峰呼吸与眨眼动画，并在右侧对话面板顶部同步展示动态像素立绘：
+
+| 角色 | 场景位置 | 日语语域 | 特色物品与对话主题 |
+| :--- | :--- | :--- | :--- |
+| **🌸 花音（かのん）** | 朱红石桥畔 | 动漫女子高生口调 | 樱粉双马尾水手服看板娘；最爱收到蜜瓜汽水、昭和硬布丁、章鱼烧 |
+| **☕ 蓮（れん）** | 純喫茶 琥珀 | 优雅丁寧語 | 银边圆眼镜咖啡师；虹吸咖啡、昭和硬布丁、黑胶唱片机、东京晚报 |
+| **🐙 ハル** | 章鱼烧屋台 | 元气街头口调 | 红法被 + 白色钵卷头带；现烤章鱼烧、波子汽水、猫舌与夜市闲聊 |
+| **🍜 源さん** | 灯火ラーメン | 温暖昭和大将口调 | 银发络腮胡 + 拧结头带；盐味拉面、面条硬度（`硬め`）、加面（`替え玉`）、煎饺 |
+| **🏪 美咲（みさき）** | 24H あかりマート | 地道便利店敬语 | 薄荷白条纹制服；三文鱼饭团、炸鸡便当、微波炉加热、收银台结账、自贩机玉米浓汤 |
+| **🚉 健太（けんた）** | 雨夜駅 改札 | 礼貌车站案内敬语 | 金徽大檐帽 + 白手套；售票机购票、Suica 闸机、换乘与雨天末班车（`終電`） |
+| **⛩️ ユキ** | 桜の小社・古書路地 | 温柔文艺丁寧語 | 姬发长直发 + 梅红羽织袴裙；摇祈愿铃、绘马、黑猫克罗、旧文库本、樱花明信片 |
+
+### 3. 极速流式对话 + 边聊边纠偏 + Anki 复习闭环
+- **DeepSeek 极速流式响应**：默认开启 `thinking: disabled`（关闭推理等待）+ SSE 逐字流式吐字 + 静态前缀缓存结构，首字响应 ~1.2s；同时兼容 `deepseek-reasoner`、任意 OpenAI 兼容接口及本地 **Ollama**。
+- **边聊边纠偏（轻量非打断）**：每条回复自带可一键显隐的 `<ruby>` 日语假名注音与语音朗读（支持 `🎤` `ja-JP` 语音输入），气泡下方固定带一行轻量提示：
+  - `✨ 更自然的说法`：用一句地道口语润色你上一句的表达与助词；
+  - `🎯 命中 Anki 词`：自然用出目标词即触发 3D 庆祝特效 + NPC 开心表情，并自动同步桌面端 AnkiConnect 复习评分。
+
+### 4. 纯正 FPS 鼠标锁定视角（Pointer Lock）
+- 点击 3D 画面即可隐藏指针进入 360° 第一人称自由漫步，无需拖拽；
+- 准星瞄准任意物品左键或 `E` 直接拿起/触发（全程不退出 FPS），瞄准 NPC 自动呼出鼠标开聊，按 `Esc` 随时释放指针。
 
 ---
 
 ## 🚀 快速开始 (Quick Start)
 
-仅需 Python 3（标准库，无需 `pip install`）：
+仅需 **Python 3**（零外部依赖，无需 `pip install`）：
 
 ```bash
 git clone https://github.com/STKoala/anki-yokocho.git
@@ -42,20 +84,18 @@ cd anki-yokocho
 export DEEPSEEK_API_KEY="sk-your-deepseek-key"
 python3 server.py
 
-# 方式 B：直接启动，稍后在网页左上角点击按钮填入 Key（不填 Key 也可使用内置离线引擎）
+# 方式 B：直接启动，稍后在网页左上角填入 API Key（不填 Key 也可体验内置离线对话）
 python3 server.py
 ```
 
-在浏览器打开 **http://127.0.0.1:8787/** 即可进入灯火横丁！
-
-> `server.py` 仅 122 行纯 Python 标准库代码，提供本地静态服务与 `/api/chat` 无跨域代理，也兼容 `deepseek-reasoner` 及本地 **Ollama**（`http://127.0.0.1:11434/v1/chat/completions`）。
+浏览器打开 **http://127.0.0.1:8787/** 即可进入东京・灯火横丁！
 
 ---
 
 ## 🔌 连接桌面版 Anki（AnkiConnect）
 
 1. 在桌面版 Anki 安装 **AnkiConnect** 插件（插件码：`2055492159`）。
-2. 打开 **工具 → 插件 → 选中 AnkiConnect → 配置**，确保 `webCorsOriginList` 包含本地地址并**重启 Anki**：
+2. 打开 **工具 → 插件 → 选中 AnkiConnect → 配置**，确保 `webCorsOriginList` 包含本地地址后**重启 Anki**：
    ```json
    {
      "webBindAddress": "127.0.0.1",
@@ -63,7 +103,7 @@ python3 server.py
      "webCorsOriginList": ["http://127.0.0.1:8787", "http://localhost:8787", "*"]
    }
    ```
-3. 保持桌面版 Anki 运行，在网页左上角点击 **「日语生活词库」 → 「连接并读取牌组」**，选择你的日语牌组载入即可。
+3. 保持桌面版 Anki 运行，在网页左上角点击 **「日语生活词库」 → 「连接并读取牌组」** 载入你的日语牌组（也支持直接导入本地 `.csv` / `.tsv` / `.json` 词表）。
 
 ---
 
@@ -71,15 +111,16 @@ python3 server.py
 
 | 操作 | 说明 |
 | :--- | :--- |
-| **点击 3D 画面** | 进入纯正 **FPS 360° 视角**（隐藏指针，直接移动鼠标转动视角） |
-| `W / A / S / D` 或方向键 | 在商店街与石桥第一人称漫步 |
-| 准星对准后 **左键 / `E`** | 拿起物品、触发动作或自动释放鼠标开启日语对话 |
-| `Esc` | 随时释放鼠标指针（操作顶部按钮、小地图或结束对话） |
-| 点击左下角小地图 | 一键滑翔直达任意街区角落 |
+| **点击 3D 画面** | 进入 **FPS 360° 自由视角**（移动鼠标环顾四周） |
+| `W / A / S / D` 或方向键 | 在雨夜商店街与石桥第一人称漫步 |
+| 准星对准后 **左键 / `E`** | 拿起物品、互动道具或开启日语对话 |
+| `Esc` | 释放鼠标指针（操作顶部按钮、小地图或结束对话） |
+| 左下角小地图 | 点击一键滑翔直达任意街区 |
+| 右上角 `🎵 本地BGM` / `🌧️ 雨声` | 导入本地音频歌单（左键暂停/继续，右键换歌）/ 开关东京雨声与音效 |
 | 对话面板 `🎤` / `あ` | 日语语音输入 (`ja-JP`) / 一键显隐假名注音 |
 
 ---
 
 ## 📄 开源协议
 
-本项目基于 [MIT License](LICENSE) 开源，欢迎 Fork、二次创作新街区或提交 PR！
+本项目基于 [MIT License](LICENSE) 开源，欢迎 Fork、扩建新的东京街区或提交 PR！
